@@ -2761,6 +2761,120 @@ function addMsg(role, content, animate = true, images = null, isLastUser = false
 /* ================================================================
    STREAMING / FADE-IN
 ================================================================ */
+// Legge lo stream SSE del worker: "data: {json}\n\n".
+// { delta } → onDelta(testo); { done: true, ... } → risultato finale; { error } → eccezione.
+async function readNyraStream(res, onDelta) {
+  const reader  = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result = null;
+
+  const handleLine = (line) => {
+    if (!line.startsWith('data:')) return;          // commenti e righe vuote
+    const payload = line.slice(5).trim();
+    if (!payload) return;
+    let evt;
+    try { evt = JSON.parse(payload); } catch (e) { return; }
+    if (evt.error) throw new Error(evt.error);
+    if (typeof evt.delta === 'string') onDelta(evt.delta);
+    if (evt.done) result = evt;
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, nl).replace(/\r$/, '');
+      buffer = buffer.slice(nl + 1);
+      handleLine(line);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer) handleLine(buffer.replace(/\r$/, ''));
+
+  if (!result) throw new Error('Connessione interrotta prima della fine della risposta.');
+  return result;
+}
+
+// ─── Rivelazione fluida dello streaming ───────────────────────────────────────
+// Stile della dissolvenza di ogni parola nuova (iniettato una volta sola)
+function ensureFadeStyle() {
+  if (document.getElementById('nw-fade-style')) return;
+  const st = document.createElement('style');
+  st.id = 'nw-fade-style';
+  st.textContent = '@keyframes nwFade{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:blur(0)}}'
+    + '.nw-in{display:inline;animation:nwFade .5s ease-out both}';
+  document.head.appendChild(st);
+}
+
+// Ultima posizione "sicura": non si rivela una parola ancora incompleta nel buffer
+function lastWordBoundary(text) {
+  let i = text.length;
+  while (i > 0 && !/\s/.test(text[i - 1])) i--;
+  return i;
+}
+
+// Avanza di una parola (spazi iniziali + parola), senza superare limit
+function nextWordEnd(text, pos, limit) {
+  let i = pos;
+  while (i < limit && /\s/.test(text[i])) i++;
+  while (i < limit && !/\s/.test(text[i])) i++;
+  return i;
+}
+
+// Nasconde durante lo stream i tag incompleti e le immagini (verranno mostrate a fine risposta)
+function hideIncompleteTags(s) {
+  s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+  const m = s.lastIndexOf('[MEMORY');
+  if (m !== -1 && s.indexOf(']', m) === -1) s = s.slice(0, m);
+  const f = s.lastIndexOf('[FILE:');
+  if (f !== -1 && s.indexOf('[/FILE]', f) === -1) s = s.slice(0, f);
+  return s;
+}
+
+// Ri-renderizza il markdown; solo le parole nuove (indice >= state.revealed) ricevono la dissolvenza.
+// Le parole già viste vengono ricreate senza animazione, quindi non lampeggiano.
+function renderFadeWords(bub, md, state) {
+  if (!bub) return;
+  try { bub.innerHTML = marked.parse(md || ''); } catch (e) { bub.textContent = md || ''; return; }
+
+  const walker = document.createTreeWalker(bub, NodeFilter.SHOW_TEXT, null, false);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+
+  // Ogni render ricrea i nodi: per non perdere l'animazione in corso si riprende
+  // dal punto giusto con animation-delay negativo (il tempo già trascorso dalla comparsa).
+  const FADE_MS = 500;                 // deve coincidere con la durata di .nw-in
+  const now = performance.now();
+  let idx = 0;
+  for (const node of nodes) {
+    const parts = node.textContent.split(/(\s+)/);
+    const frag = document.createDocumentFragment();
+    for (const p of parts) {
+      if (!p) continue;
+      if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); continue; }
+      const span = document.createElement('span');
+      span.textContent = p;
+      if (idx >= state.revealed) {
+        state.t[idx] = now;
+        span.className = 'nw-in';
+      } else {
+        const elapsed = now - state.t[idx];
+        if (elapsed < FADE_MS) {
+          span.className = 'nw-in';
+          span.style.animationDelay = `-${Math.round(elapsed)}ms`;
+        }
+      }
+      frag.appendChild(span);
+      idx++;
+    }
+    node.parentNode.replaceChild(frag, node);
+  }
+  state.revealed = Math.max(state.revealed, idx);
+}
+
 function updateBubbleStream(bub, text) {
   if (!bub) return;
   try { bub.innerHTML = marked.parse(text || ''); } catch (e) { bub.textContent = text || ''; }
@@ -3092,6 +3206,8 @@ async function send() {
   }
 
   let bub = null;
+  let streamed = false;
+  let stream = null;
 
   try {
     const memCtx = memories.length
@@ -3126,17 +3242,57 @@ COMANDI: /reasoning - mostra il ragionamento interno di Nyra (debug), /chat-comp
         model: sett.modelId,
         temperature: sett.temp,
         systemPrompt,
-        useSearch: webSearchOn || undefined
+        useSearch: webSearchOn || undefined,
+        stream: true
       }),
       signal: abortController.signal,
     });
 
-    let data;
-    try { data = await res.json(); } catch (e) { throw new Error('Risposta non valida dal server'); }
-
     if (!res.ok) {
-      const errMsg = data?.error || `Errore server: ${res.status}`;
-      throw new Error(errMsg);
+      let errData = null;
+      try { errData = await res.json(); } catch (e) { /* corpo non JSON */ }
+      throw new Error(errData?.error || `Errore server: ${res.status}`);
+    }
+
+    // Il worker risponde con SSE (stream) oppure con JSON (fallback)
+    const isSSE = (res.headers.get('content-type') || '').includes('text/event-stream');
+    let data;
+    if (isSSE) {
+      ensureFadeStyle();
+      let streamedText = '';
+      let revealPos = 0;               // quanto testo è già visibile (indice nel testo ricevuto)
+      const fadeState = { revealed: 0, t: [] };
+      stream = { done: false, timer: null, finished: null };
+      stream.finished = new Promise((resolve) => {
+        // Ritmo costante: una parola ogni 45 ms, più veloce solo se c'è arretrato
+        stream.timer = setInterval(() => {
+          const limit = stream.done ? streamedText.length : lastWordBoundary(streamedText);
+          if (revealPos >= limit) {
+            if (stream.done) { clearInterval(stream.timer); resolve(); }
+            return;
+          }
+          const backlog = limit - revealPos;
+          const steps = backlog > 400 ? 6 : backlog > 120 ? 3 : 1;
+          for (let k = 0; k < steps && revealPos < limit; k++) {
+            revealPos = nextWordEnd(streamedText, revealPos, limit);
+          }
+          if (!streamed) {
+            streamed = true;
+            clearWaitFeedback();
+            if (ldRow && ldRow.parentElement) { ldRow.remove(); ldRow = null; }
+            bub = addMsg('nyra', '', false);
+            bub.classList.remove('bubble-pop');
+          }
+          const visible = hideIncompleteTags(cleanFileTags(cleanMemoryTags(streamedText.slice(0, revealPos))));
+          renderFadeWords(bub, visible, fadeState);
+          scrollB();
+        }, 45);
+      });
+      data = await readNyraStream(res, (piece) => { streamedText += piece; });
+      stream.done = true;
+      await stream.finished;
+    } else {
+      try { data = await res.json(); } catch (e) { throw new Error('Risposta non valida dal server'); }
     }
 
     clearWaitFeedback();
@@ -3146,13 +3302,16 @@ COMANDI: /reasoning - mostra il ragionamento interno di Nyra (debug), /chat-comp
     const memSuggestions = chats[curI]?.temp ? [] : extractMemorySuggestions(finalReply);
     const cleanedOfMemory = cleanMemoryTags(finalReply);
 
-    bub = addMsg('nyra', '', false);
-    bub.classList.remove('bubble-pop');
+    if (!bub) {
+      bub = addMsg('nyra', '', false);
+      bub.classList.remove('bubble-pop');
+    }
 
     const fileBlocks = extractFileBlocks(cleanedOfMemory);
     const displayText = cleanFileTags(cleanedOfMemory);
 
-    if (sett.tw) await fadeInWords(bub, displayText);
+    // Con lo streaming il testo è già comparso: niente effetto "fade-in" parola per parola
+    if (sett.tw && !streamed) await fadeInWords(bub, displayText);
     else updateBubbleStream(bub, displayText);
 
     // estrae e raggruppa TUTTE le immagini markdown della risposta in galleria
@@ -3205,7 +3364,10 @@ COMANDI: /reasoning - mostra il ragionamento interno di Nyra (debug), /chat-comp
 
   } catch (err) {
     clearWaitFeedback();
+    if (stream) clearInterval(stream.timer);
     if (ldRow && ldRow.parentElement) { ldRow.remove(); ldRow = null; }
+    // Risposta parziale da stream non completata: la rimuoviamo, la cronologia non è stata aggiornata
+    if (streamed && bub) { bub.closest('.msg-row')?.remove(); bub = null; }
     if (err.name === 'AbortError' || stopFlag) {
       // Risposta interrotta volontariamente — silenzioso
     } else {
