@@ -2,17 +2,30 @@
 <html lang="it" data-theme="dark">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <title>Nyra</title>
-<link rel="icon" href="/images/full-logo/full-logo-nobg.png" type="image/png">
-<link rel="shortcut icon" href="/images/nyra.ico" type="image/x-icon">
+<meta name="theme-color" id="themeColor" content="#0a0a0d"/>
+<script>
+/* tema applicato prima del primo disegno, per evitare il lampo scuro/chiaro */
+(function () {
+  var th = localStorage.getItem('nyra_theme') || 'system';
+  if (th === 'system') th = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', th);
+})();
+</script>
+<link rel="icon" href="/images/nyra-mark.png" type="image/png">
+<link rel="apple-touch-icon" href="/images/nyra-app-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://account.aurastudioitalia.it/aura-auth.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600;700&family=Google+Sans+Display:wght@400;500;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Display:wght@500;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round&display=block" rel="stylesheet"/>
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
@@ -64,10 +77,15 @@ html{height:100%;-webkit-text-size-adjust:100%}
 
 /* ============ DESIGN TOKENS — TEMA SCURO (default) ============ */
 :root{
-  --f:'Google Sans','Roboto',sans-serif;
+  --f:'Google Sans',system-ui,sans-serif;
   --fd:'Google Sans Display','Google Sans',sans-serif;
   --sat:env(safe-area-inset-top,0px);
   --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);
+  --sar:env(safe-area-inset-right,0px);
+  --app-h:100dvh;      /* con la tastiera aperta su iOS la imposta setupViewport() */
+  --input-h:150px;     /* altezza reale del composer, aggiornata via JS */
+  --hover:rgba(255,255,255,.07);
   --bg:#0a0a0d;
   --bg-2:#0d0d11;
   --sidebar-bg:#0d0d11;
@@ -81,8 +99,8 @@ html{height:100%;-webkit-text-size-adjust:100%}
   --accent-3:#5ec8ff;
   --accent-grad:linear-gradient(135deg,#8b7bff 0%,#c26bff 55%,#5ec8ff 100%);
   --on-surface:rgba(255,255,255,0.92);
-  --on-surface-variant:rgba(255,255,255,0.56);
-  --on-surface-dim:rgba(255,255,255,0.36);
+  --on-surface-variant:rgba(255,255,255,0.7);
+  --on-surface-dim:rgba(255,255,255,0.55);
   --primary:#b6a6ff;
   --primary-container:rgba(139,123,255,0.14);
   --red:#ff8c85;
@@ -99,7 +117,7 @@ html{height:100%;-webkit-text-size-adjust:100%}
   --shadow-pill-focus:0 14px 50px rgba(139,123,255,0.16);
   --shadow-scroll:0 2px 8px rgba(0,0,0,0.3);
   --shadow-toast:0 4px 16px rgba(0,0,0,0.3);
-  --glow-opacity:0.35;
+  --glow-opacity:0.2;
   /* [NEW] token per easing "espressivo" in stile Material 3 */
   --ease-spring:cubic-bezier(0.34,1.56,0.64,1);
   --ease-spring-soft:cubic-bezier(0.22,1.2,0.36,1);
@@ -109,6 +127,7 @@ html{height:100%;-webkit-text-size-adjust:100%}
 }
 
 html[data-theme="light"]{
+  --hover:rgba(0,0,0,.05);
   --bg:#f2f2f7;
   --bg-2:#e8e8f0;
   --sidebar-bg:#eaeaf2;
@@ -122,8 +141,8 @@ html[data-theme="light"]{
   --accent-3:#0088cc;
   --accent-grad:linear-gradient(135deg,#6b5bdf 0%,#a04bc8 55%,#0088cc 100%);
   --on-surface:rgba(0,0,0,0.87);
-  --on-surface-variant:rgba(0,0,0,0.55);
-  --on-surface-dim:rgba(0,0,0,0.38);
+  --on-surface-variant:rgba(0,0,0,0.66);
+  --on-surface-dim:rgba(0,0,0,0.56);
   --primary:#5a4dd0;
   --primary-container:rgba(107,91,223,0.10);
   --red:#c0392b;
@@ -158,14 +177,14 @@ html[data-theme="dark"]{color-scheme:dark}
 
 body{
   background:var(--bg);color:var(--on-surface);font-family:var(--f);
-  height:100dvh;overflow:hidden;position:fixed;width:100%;
+  height:var(--app-h);overflow:hidden;position:fixed;top:var(--vv-top,0px);width:100%;
   -webkit-font-smoothing:antialiased;
   transition:background .25s ease,color .25s ease;
 }
 
 img{max-width:100%}
 
-.app-shell{display:flex;height:100dvh;width:100%;position:relative;overflow:hidden}
+.app-shell{display:flex;height:100%;width:100%;position:relative;overflow:hidden}
 
 .glow-backdrop{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
 .glow-backdrop::before,.glow-backdrop::after{
@@ -183,34 +202,27 @@ img{max-width:100%}
 
 /* ============ SIDEBAR — layout sospeso con bordi arrotondati ============ */
 #sidebar{
-  position:fixed;top:12px;bottom:12px;left:12px;right:auto;width:var(--sb-w);
-  max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);
+  position:fixed;top:calc(12px + var(--sat));bottom:calc(12px + var(--sab));left:calc(12px + var(--sal));width:var(--sb-w);
+  max-width:calc(100vw - 24px);
   background:var(--sidebar-bg);border:1px solid var(--outline);
   border-radius:var(--radius-xl);
   box-shadow:var(--shadow-card);
-  transform:translateX(calc(-100% - 24px));
-  opacity:0;
-  transition:transform .5s var(--ease-emphasized),opacity .38s ease,width .35s var(--ease-spring-soft),background .25s ease,border-color .25s ease;
+  transform:translateX(calc(-100% - 24px - var(--sal)));
+  opacity:0;visibility:hidden;
+  transition:transform .5s var(--ease-emphasized),opacity .38s ease,visibility .38s,width .35s var(--ease-spring-soft),background .25s ease,border-color .25s ease;
   z-index:200;display:flex;flex-direction:column;overflow:hidden;
 }
-#sidebar.open{transform:translateX(0);opacity:1}
+#sidebar.open{transform:none;opacity:1;visibility:visible}
 #sidebar.collapsed{width:var(--sb-w-collapsed)}
 
 .sb-top{display:flex;align-items:center;justify-content:space-between;padding:16px 14px 8px;flex-shrink:0}
-#sidebar.collapsed .sb-top{justify-content:center}
 .sb-brand{display:flex;align-items:center;gap:10px;overflow:hidden}
-#sidebar.collapsed .sb-brand{display:grid;place-items:center}
-@media (max-width:919px){
-  #sidebar.collapsed .sb-brand{display:none!important}
-}
-.sb-logo{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex-shrink:0}
+.sb-logo{width:32px;height:32px;display:grid;place-items:center;overflow:hidden;flex-shrink:0}
 .sb-logo img{width:100%;height:100%;object-fit:contain}
 .sb-title{font-family:var(--fd);font-size:clamp(1rem,4vw,1.12rem);font-weight:600;white-space:nowrap;background:var(--accent-grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-#sidebar.collapsed .sb-title{display:none}
 .sb-collapse-btn{background:none;border:none;color:var(--on-surface-dim);cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;transition:all .28s var(--ease-spring);flex-shrink:0}
 .sb-collapse-btn:hover{background:var(--surface2);color:var(--on-surface)}
 .sb-collapse-btn:active{transform:scale(.82) rotate(-8deg)}
-#sidebar.collapsed .sb-collapse-btn{display:none}
 @media (max-width:919px){
   .sb-collapse-btn{display:none!important}
 }
@@ -225,23 +237,17 @@ img{max-width:100%}
 }
 .sb-newchat:hover{background:var(--surface2);transform:translateY(-1px)}
 .sb-newchat:active{transform:scale(.96)}
-#sidebar.collapsed .sb-newchat span.lbl{display:none}
-#sidebar.collapsed .sb-newchat{justify-content:center;padding:11px;font-size:1.1rem;letter-spacing:-.02em}
-#sidebar.collapsed .sb-newchat .material-icons-round{font-size:1.3rem;color:var(--primary)}
 
 .sb-tempchat-btn{flex-shrink:0;width:var(--touch-min);height:var(--touch-min);border-radius:50%;background:var(--surface);border:1px solid var(--outline);color:var(--on-surface-variant);cursor:pointer;display:grid;place-items:center;transition:all .3s var(--ease-spring)}
 .sb-tempchat-btn:hover{background:var(--surface2);color:var(--primary);border-color:rgba(139,123,255,.35);transform:translateY(-1px)}
 .sb-tempchat-btn:active{transform:scale(.86)}
 .sb-tempchat-btn .material-icons-round{font-size:19px}
-#sidebar.collapsed .sb-tempchat-btn{display:none}
 
 .sb-nav{padding:6px 8px;flex-shrink:0}
 .sb-nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:var(--touch-min);border-radius:var(--radius-m);color:var(--on-surface-variant);cursor:pointer;font-size:.86rem;font-weight:400;transition:all .22s var(--ease-standard);background:none;border:none;width:100%;text-align:left;white-space:nowrap;overflow:hidden}
 .sb-nav-item:hover{background:var(--surface2);color:var(--on-surface)}
 .sb-nav-item:active{transform:scale(.98)}
 .sb-nav-item .material-icons-round{font-size:19px;flex-shrink:0}
-#sidebar.collapsed .sb-nav-item span.lbl{display:none}
-#sidebar.collapsed .sb-nav-item{justify-content:center}
 
 .sb-search-box{display:none;align-items:center;gap:8px;margin:4px 6px 8px;padding:9px 12px;border-radius:50px;background:var(--surface);border:1px solid var(--outline-variant)}
 .sb-search-box.on{display:flex;animation:slideUp .22s var(--ease-standard)}
@@ -249,30 +255,29 @@ img{max-width:100%}
 .sb-search-box .material-icons-round{font-size:17px;color:var(--on-surface-dim)}
 
 .sb-sec-label{font-size:.68rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--on-surface-dim);padding:14px 16px 6px}
-#sidebar.collapsed .sb-sec-label{display:none}
 
 #chatList{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 8px;list-style:none}
 #chatList::-webkit-scrollbar{width:4px}
 #chatList::-webkit-scrollbar-thumb{background:var(--outline);border-radius:2px}
-#sidebar.collapsed #chatList{display:none}
 .cl-daygroup{margin-bottom:2px}
 .cl-day{font-size:.68rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--on-surface-dim);padding:10px 10px 4px}
-#chatList li{
+#chatList .cl-day{list-style:none}
+#chatList .cl-item,#chatList .cl-empty{
   display:flex;align-items:center;gap:10px;padding:10px 10px;min-height:var(--touch-min);border-radius:var(--radius-m);
   position:relative;cursor:pointer;font-size:.86rem;font-weight:400;
   color:var(--on-surface-variant);transition:all .3s var(--ease-standard);margin-bottom:1px;
-  animation:listFadeIn .5s var(--ease-emphasized) both;
-  animation-delay:calc(var(--idx) * 0.04s);user-select:none;
+  user-select:none;
 }
-#chatList li:hover{background:var(--surface2);color:var(--on-surface)}
+#chatList.anim .cl-item{animation:listFadeIn .5s var(--ease-emphasized) both;animation-delay:calc(var(--idx) * 0.04s)}
+#chatList .cl-item:hover{background:var(--surface2);color:var(--on-surface)}
 @keyframes listFadeIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
-#chatList li .ct{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-#chatList li:active{background:var(--surface3);transform:scale(.98)}
-#chatList li.cur{background:var(--primary-container);color:var(--primary);font-weight:500}
+#chatList .cl-item .ct{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#chatList .cl-item:active{background:var(--surface3);transform:scale(.98)}
+#chatList .cl-item.cur{background:var(--primary-container);color:var(--primary);font-weight:500}
 
 .cia{position:relative;flex-shrink:0}
 .cib-more{background:none;border:none;color:var(--on-surface-dim);cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;transition:all .22s var(--ease-standard);opacity:0}
-#chatList li:hover .cib-more{opacity:1}
+#chatList .cl-item:hover .cib-more{opacity:1}
 .cib-more:hover{background:var(--surface3);color:var(--on-surface)}
 .cib-more:active{transform:scale(.85)}
 .chat-opts-menu{
@@ -283,7 +288,7 @@ img{max-width:100%}
 }
 .chat-opts-menu.open{display:block;animation:mmIn .22s var(--ease-spring)}
 .com-item{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:40px;border-radius:var(--radius-s);color:rgba(255,255,255,0.87);font-size:.85rem;cursor:pointer;transition:background .18s,transform .18s;width:100%;background:none;border:none;font-family:var(--f);white-space:nowrap}
-.com-item:hover{background:rgba(255,255,255,0.08)}
+.com-item:hover{background:var(--hover)}
 .com-item:active{transform:scale(.97)}
 .com-item.danger{color:var(--red)}
 .com-item .material-icons-round{font-size:18px;flex-shrink:0}
@@ -316,7 +321,6 @@ img{max-width:100%}
 }
 .don-strip-btn:hover{background:rgba(139,123,255,.22);transform:translateY(-1px)}
 .don-strip-btn:active{transform:scale(.95)}
-#sidebar.collapsed .don-strip{display:none!important}
 
 .sb-profile-row{display:flex;align-items:center;gap:10px;padding:8px;min-height:var(--touch-min);border-radius:var(--radius-m);cursor:pointer;transition:background .22s var(--ease-standard);position:relative}
 .sb-profile-row:hover{background:var(--surface2)}
@@ -325,13 +329,11 @@ img{max-width:100%}
 .sb-av img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .3s ease}
 .sb-av img.loaded{opacity:1}
 .sb-prof-info{display:flex;flex-direction:column;min-width:0;flex:1}
-#sidebar.collapsed .sb-prof-info{display:none}
 .sb-prof-name{font-size:.83rem;font-weight:500;color:var(--on-surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb-prof-sub{font-size:.7rem;color:var(--on-surface-dim)}
 .sb-settings-gear{background:none;border:none;color:var(--on-surface-dim);cursor:pointer;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;transition:all .32s var(--ease-spring)}
 .sb-settings-gear:hover{background:var(--surface3);color:var(--primary);transform:rotate(50deg)}
 .sb-settings-gear:active{transform:scale(.8) rotate(70deg)}
-#sidebar.collapsed .sb-settings-gear{display:none}
 
 @media (min-width:920px){
   #ov{display:none!important}
@@ -344,28 +346,29 @@ img{max-width:100%}
   .main-col.sb-closed-margin{margin-left:0}
 }
 
+html[data-theme="dark"] .app-shell:has(.main-col.chatting){--glow-opacity:.09}
 .main-col{flex:1;display:flex;flex-direction:column;min-width:0;position:relative;z-index:1;overflow:hidden}
 
 header{
   display:flex;align-items:center;
-  padding:calc(var(--sat) + 12px) 8px 12px;
+  padding:calc(var(--sat) + 12px) calc(8px + var(--sar)) 12px calc(8px + var(--sal));
   position:relative;z-index:10;flex-shrink:0;background:transparent;
   gap:4px;
 }
 /* [FIX] rimosso il vecchio .h-back duplicato: resta un unico bottone funzionale per aprire/chiudere il menu, sia su mobile che desktop */
 .h-menu-toggle{background:none;border:none;cursor:pointer;color:var(--on-surface-variant);display:grid;place-items:center;width:var(--touch-min);height:var(--touch-min);border-radius:50%;flex-shrink:0;transition:all .28s var(--ease-spring)}
 .h-menu-toggle:hover{background:var(--surface2);color:var(--on-surface)}
-.h-menu-toggle:active{background:rgba(255,255,255,.1);transform:scale(.82)}
+.h-menu-toggle:active{background:var(--hover);transform:scale(.82)}
 .h-menu-toggle .material-icons-round{font-size:22px}
 @media (min-width:920px){
   .h-menu-toggle{display:none!important}
 }
 
-.h-center{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
-.h-chat-name{font-family:var(--fd);font-size:clamp(.85rem,3.2vw,.95rem);font-weight:500;color:var(--on-surface);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.h-center{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden}
+.h-chat-name{font-family:var(--fd);font-size:clamp(.85rem,3.2vw,.95rem);font-weight:500;color:var(--on-surface);max-width:min(100%,480px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
 
 /* bottone Media & File in alto a destra */
-.h-media-toggle{background:none;border:none;cursor:pointer;color:var(--on-surface-variant);display:grid;place-items:center;width:var(--touch-min);height:var(--touch-min);border-radius:50%;flex-shrink:0;transition:all .28s var(--ease-spring);margin-left:auto}
+.h-media-toggle{background:none;border:none;cursor:pointer;color:var(--on-surface-variant);display:grid;place-items:center;width:var(--touch-min);height:var(--touch-min);border-radius:50%;flex-shrink:0;transition:all .28s var(--ease-spring)}
 .h-media-toggle:hover{background:var(--surface2);color:var(--on-surface)}
 .h-media-toggle:active{transform:scale(.82)}
 .h-media-toggle.active{background:var(--primary-container);color:var(--primary)}
@@ -378,7 +381,7 @@ header{
 }
 #chat::-webkit-scrollbar{width:6px}
 #chat::-webkit-scrollbar-thumb{background:var(--outline);border-radius:3px}
-.chat-spacer{height:110px;flex-shrink:0;pointer-events:none}
+.chat-spacer{height:28px;flex-shrink:0;pointer-events:none}
 .chat-inner{width:100%;max-width:760px;margin:0 auto;padding:24px 8px 0}
 
 #welcomeWrap{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 20px 8px;animation:wIn .55s var(--ease-standard) both}
@@ -437,8 +440,8 @@ header{
 
 .bubble-nyra{
   max-width:96%;background:transparent;border-radius:0;
-  padding:4px 0 2px;font-size:.96rem;font-weight:400;line-height:1.75;
-  color:var(--on-surface);word-break:break-word;
+  padding:4px 0 2px;font-size:.96rem;font-weight:400;line-height:1.7;
+  color:var(--on-surface);overflow-wrap:anywhere;
 }
 .nyra-star-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 
@@ -458,17 +461,17 @@ header{
 .bubble-nyra strong{font-weight:600;color:var(--on-surface)}
 .bubble-nyra em{font-style:italic;color:var(--on-surface-variant)}
 .bubble-nyra del{text-decoration:line-through;color:var(--on-surface-dim)}
-.bubble-nyra code{background:var(--surface2);border-radius:var(--radius-s);padding:2px 7px;font-size:.84em;color:var(--primary);font-family:'Roboto Mono','Courier New',monospace;border:1px solid var(--outline)}
+.bubble-nyra code{background:var(--surface2);border-radius:var(--radius-s);padding:2px 7px;font-size:.84em;color:var(--primary);font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Roboto Mono',monospace;border:1px solid var(--outline)}
 .bubble-nyra pre{position:relative;background:var(--surface2);border:1px solid var(--outline);border-radius:var(--radius-m);padding:16px;overflow-x:auto;margin:12px 0;max-width:100%}
 .bubble-nyra pre code{background:none;padding:0;color:var(--on-surface);font-size:.84rem;border:none;white-space:pre}
-.bubble-nyra .code-lang{position:absolute;top:10px;right:80px;font-size:.65rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--on-surface-dim);font-family:var(--f)}
-.bubble-nyra .copy-code{position:absolute;top:8px;right:10px;background:var(--surface3);border:1px solid var(--outline);border-radius:var(--radius-s);padding:6px 12px;min-height:32px;font-size:.72rem;font-weight:500;font-family:var(--f);color:var(--on-surface-variant);cursor:pointer;transition:all .18s var(--ease-standard)}
+.code-lang{font-size:.72rem;font-weight:500;color:var(--on-surface-dim)}
+.bubble-nyra .copy-code{background:none;border:none;border-radius:var(--radius-s);padding:6px 12px;min-height:32px;font-size:.72rem;font-weight:500;font-family:var(--f);color:var(--on-surface-variant);cursor:pointer;transition:all .18s var(--ease-standard)}
 .bubble-nyra .copy-code:active{background:var(--outline);color:var(--on-surface);transform:scale(.95)}
 .bubble-nyra a{color:var(--accent-3);text-decoration:none;border-bottom:1px solid rgba(94,200,255,.3)}
 .bubble-nyra blockquote{border-left:3px solid var(--primary);padding:8px 16px;color:var(--on-surface-variant);margin:10px 0;background:var(--primary-container);border-radius:0 var(--radius-s) var(--radius-s) 0}
 .bubble-nyra blockquote p{margin:0}
-.bubble-nyra table{border-collapse:collapse;width:100%;margin:12px 0;border-radius:var(--radius-m);overflow:hidden;display:block;overflow-x:auto}
-.bubble-nyra th,.bubble-nyra td{border:1px solid var(--outline);padding:10px 14px;font-size:.9em;text-align:left}
+.bubble-nyra table{border-collapse:collapse;display:block;width:max-content;max-width:100%;margin:12px 0;overflow-x:auto}
+.bubble-nyra th,.bubble-nyra td{border:1px solid var(--outline);padding:10px 14px;font-size:.9em;text-align:left;overflow-wrap:normal;word-break:normal}
 .bubble-nyra th{background:var(--surface2);font-weight:500;color:var(--on-surface);font-size:.84em;letter-spacing:.02em}
 .bubble-nyra td{color:var(--on-surface)}
 .bubble-nyra tr:nth-child(even) td{background:rgba(255,255,255,.02)}
@@ -480,8 +483,6 @@ header{
 @keyframes bubbleIn{from{opacity:0;transform:translateY(15px) scale(0.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 .bubble-pop{animation:bubbleIn .55s var(--ease-spring-soft) both}
 
-@keyframes wordFade{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
-.fw{opacity:0;display:inline;animation:wordFade 220ms ease forwards;white-space:pre}
 
 .thinking{display:inline-flex;gap:6px;align-items:center;padding:6px 0}
 .thinking span{width:8px;height:8px;border-radius:50%;background:var(--accent-grad);animation:dk 1.4s infinite ease-in-out}
@@ -544,8 +545,8 @@ header{
 
 .msg-acts{display:flex;gap:2px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .act{display:grid;place-items:center;background:none;border:none;border-radius:50%;width:38px;height:38px;color:var(--on-surface-dim);cursor:pointer;transition:all .28s var(--ease-spring);font-family:var(--f);font-size:.72rem;animation:actPop .4s var(--ease-spring) both}
-.act:hover{color:var(--on-surface);background:rgba(255,255,255,.06);transform:scale(1.12)}
-.act:active{background:rgba(255,255,255,.1);transform:scale(0.85)}
+.act:hover{color:var(--on-surface);background:var(--hover);transform:scale(1.12)}
+.act:active{background:var(--hover);transform:scale(0.85)}
 @keyframes actPop{from{opacity:0;transform:scale(0.5)}to{opacity:1;transform:scale(1)}}
 .act .material-icons-round{font-size:18px}
 
@@ -571,14 +572,8 @@ header{
 @keyframes badgePop{from{opacity:0;transform:translateX(-50%) scale(.7)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @keyframes badgeFade{to{opacity:0}}
 
-.search-flag-row{display:flex;justify-content:center;margin-bottom:2px}
-.search-flag-chip{display:flex;align-items:center;gap:6px;padding:6px 15px;min-height:36px;border-radius:50px;background:var(--surface);border:1px solid var(--outline);color:var(--on-surface-variant);font-family:var(--f);font-size:.73rem;font-weight:500;cursor:pointer;transition:all .25s var(--ease-standard);user-select:none}
-.search-flag-chip:hover{background:var(--surface2);color:var(--on-surface)}
-.search-flag-chip:active{transform:scale(.95)}
-.search-flag-chip.forced{background:var(--primary-container);border-color:rgba(139,123,255,.35);color:var(--primary)}
-.search-flag-chip .material-icons-round{font-size:15px}
 
-.input-area{position:relative;z-index:10;padding:8px 12px calc(12px + var(--sab));flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+.input-area{position:relative;z-index:10;padding:8px calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal));flex-shrink:0;display:flex;flex-direction:column;gap:6px}
 .input-wrap{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
 .gem-disclaimer{text-align:center;font-size:.7rem;color:var(--on-surface-dim);padding:0 8px;line-height:1.4;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
 .gem-disclaimer .material-icons-round{font-size:13px}
@@ -590,17 +585,16 @@ header{
   box-shadow:var(--shadow-pill);
 }
 .input-pill:focus-within{border-color:rgba(139,123,255,0.5);box-shadow:var(--shadow-pill-focus)}
-.input-top{display:flex;align-items:flex-start;gap:8px;padding:14px 16px 6px}
-.input-nyra-logo{width:26px;height:26px;flex-shrink:0;display:grid;place-items:center;overflow:hidden;margin-top:2px}
-#ui{flex:1;background:none;border:none;color:var(--on-surface);font-family:var(--f);font-size:.96rem;font-weight:400;outline:none;resize:none;max-height:130px;min-height:22px;line-height:1.5}
+.input-top{display:flex;padding:14px 18px 4px}
+#ui{flex:1;background:none;border:none;color:var(--on-surface);font-family:var(--f);font-size:.96rem;font-weight:400;outline:none;resize:none;max-height:min(200px,32vh);min-height:24px;line-height:1.5}
 #ui::-webkit-scrollbar{display:none}
 #ui::placeholder{color:var(--on-surface-dim);font-weight:400}
-.input-bottom{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 10px;gap:8px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;min-height:44px}
+.input-bottom{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 10px;gap:8px;min-height:44px}
 .input-left-btns{display:flex;align-items:center;gap:2px;position:relative}
-.input-right-btns{display:flex;align-items:center;gap:6px}
+.input-right-btns{display:flex;align-items:center;gap:6px;min-width:0}
 .ipt-btn{background:none;border:none;cursor:pointer;color:var(--on-surface-variant);display:grid;place-items:center;width:var(--touch-min);height:var(--touch-min);border-radius:50%;transition:all .3s var(--ease-spring);flex-shrink:0}
-.ipt-btn:hover{background:rgba(255,255,255,.06)}
-.ipt-btn:active{background:rgba(255,255,255,.08);transform:scale(.85)}
+.ipt-btn:hover{background:var(--hover)}
+.ipt-btn:active{background:var(--hover);transform:scale(.85)}
 .ipt-btn .material-icons-round{font-size:21px}
 
 .tools-btn{display:flex;align-items:center;gap:6px;padding:9px 14px;min-height:var(--touch-min);border-radius:50px;background:none;border:1px solid var(--outline);color:var(--on-surface-variant);font-family:var(--f);font-size:.8rem;font-weight:500;cursor:pointer;transition:all .28s var(--ease-spring)}
@@ -608,27 +602,16 @@ header{
 .tools-btn:active{transform:scale(.95)}
 .tools-btn.active-search{background:var(--primary-container);border-color:rgba(139,123,255,.35);color:var(--primary)}
 .tools-btn .material-icons-round{font-size:17px}
-#toolsMenu{position:fixed;min-width:240px;background:var(--surface2);border:1px solid var(--outline);border-radius:var(--radius-l);box-shadow:var(--shadow-menu);overflow:hidden;display:none;z-index:400}
-#toolsMenu.open{display:block;animation:mmIn .26s var(--ease-spring) both}
-.tm-item{display:flex;align-items:center;gap:12px;padding:13px 14px;min-height:var(--touch-min);color:var(--on-surface);cursor:pointer;font-family:var(--f);background:none;border:none;width:100%;text-align:left;transition:all .18s var(--ease-standard)}
-.tm-item:hover{background:rgba(255,255,255,.05)}
-.tm-item:active{transform:scale(.98)}
-.tm-item .material-icons-round{font-size:19px;color:var(--on-surface-variant)}
-.tm-info{flex:1}
-.tm-name{font-size:.86rem;font-weight:500}
-.tm-desc{font-size:.72rem;color:var(--on-surface-dim)}
-.tm-item.active .material-icons-round{color:var(--primary)}
-.tm-item.active .tm-name{color:var(--primary)}
-.tm-check{width:16px;height:16px;border-radius:4px;border:1px solid var(--outline);flex-shrink:0}
-.tm-item.active .tm-check{background:var(--primary);border-color:var(--primary);position:relative}
-.tm-item.active .tm-check::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:#0a0a0d}
 
-.speed-chip{display:flex;align-items:center;gap:4px;background:none;border:1px solid var(--outline);border-radius:50px;padding:8px 14px;min-height:var(--touch-min);font-family:var(--f);font-size:.8rem;font-weight:500;color:var(--on-surface-variant);cursor:pointer;transition:all .32s var(--ease-spring);user-select:none;position:relative}
+
+.speed-chip #chipModelName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.speed-chip{min-width:0;display:flex;align-items:center;gap:4px;background:none;border:1px solid var(--outline);border-radius:50px;padding:8px 14px;min-height:var(--touch-min);font-family:var(--f);font-size:.8rem;font-weight:500;color:var(--on-surface-variant);cursor:pointer;transition:all .32s var(--ease-spring);user-select:none;position:relative}
 .speed-chip:hover{background:var(--surface2);color:var(--on-surface)}
 .speed-chip:active{transform:scale(.94)}
 .speed-chip .material-icons-round{font-size:16px}
-#send-btn{width:40px;height:40px;border-radius:50%;border:1px solid rgba(139,123,255,.3);background:var(--primary-container);color:var(--primary);cursor:pointer;display:none;place-items:center;transition:all .35s var(--ease-spring)}
-#send-btn.show{display:grid}
+#send-btn{flex-shrink:0;width:44px;height:44px;border-radius:50%;border:1px solid rgba(139,123,255,.3);background:var(--primary-container);color:var(--primary);cursor:pointer;display:grid;place-items:center;transition:all .25s var(--ease-standard)}
+#send-btn:not(:disabled):not(.stop-mode){background:var(--accent);border-color:transparent;color:#fff}
+#send-btn:disabled{background:var(--surface2);border-color:var(--outline);color:var(--on-surface-dim);cursor:default}
 #send-btn:active{transform:scale(.78);background:rgba(139,123,255,.22)}
 #send-btn .material-icons-round{font-size:19px}
 #send-btn.stop-mode{background:rgba(255,140,133,.15);border-color:rgba(255,140,133,.3);color:var(--red)}
@@ -638,12 +621,12 @@ header{
 #profileMenu.open{display:block;animation:mmIn .32s var(--ease-spring) both}
 .pm-items{padding:6px}
 .pm-item{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:var(--touch-min);border-radius:var(--radius-m);font-size:.9rem;font-weight:500;color:var(--on-surface);font-family:var(--f);background:none;border:none;width:100%;text-align:left;cursor:pointer;transition:all .18s var(--ease-standard)}
-.pm-item:hover{background:rgba(255,255,255,.06)}
+.pm-item:hover{background:var(--hover)}
 .pm-item:active{transform:scale(.98)}
 .pm-item.danger:active{background:rgba(255,140,133,.08)}
 .pm-item .material-icons-round{font-size:19px;opacity:.8}
 
-#modelMenu{position:fixed;min-width:270px;background:var(--surface2);border:1px solid var(--outline);border-radius:var(--radius-l);box-shadow:var(--shadow-menu);overflow:hidden;display:none;z-index:400}
+#modelMenu{position:fixed;width:min(330px,calc(100vw - 24px));background:var(--surface2);border:1px solid var(--outline);border-radius:var(--radius-l);box-shadow:var(--shadow-menu);overflow:hidden;display:none;z-index:400}
 #modelMenu.open{display:block;animation:mmIn .27s var(--ease-spring) both}
 @keyframes mmIn{from{opacity:0;transform:scale(.94) translateY(6px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .mm-items{padding:6px}
@@ -652,14 +635,14 @@ header{
 .ai-logo.openai{background-image:url(/images/ais/dark/openai.png)}
 html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/openai.png)}
 .ai-logo.google{background-image:url(/images/ais/google.svg)}
-.speed-chip .ai-logo{width:16px;height:16px;margin-right:2px}
-.mm-item .ai-logo{margin-right:12px}
+.speed-chip .ai-logo{width:18px;height:18px;margin-right:3px}
+.mm-item .ai-logo{width:24px;height:24px;margin-right:14px}
 .ss-m-name .ai-logo{width:18px;height:18px;margin-right:8px;vertical-align:-4px}
 .mm-item{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;min-height:var(--touch-min);border-radius:var(--radius-m);color:var(--on-surface-variant);cursor:pointer;font-family:var(--f);background:none;border:none;width:100%;text-align:left;transition:all .18s var(--ease-standard)}
 .mm-info{display:flex;flex-direction:column;gap:2px;flex:1}
 .mm-name{font-size:.9rem;font-weight:500;color:var(--on-surface)}
 .mm-desc{font-size:.72rem;color:var(--on-surface-dim);line-height:1.3}
-.mm-item:hover{background:rgba(255,255,255,.05)}
+.mm-item:hover{background:var(--hover)}
 .mm-item:active{transform:scale(.98)}
 .mm-item.active{color:var(--primary);background:var(--primary-container)}
 .mm-item .mm-check{font-size:17px;display:none;color:var(--primary)}
@@ -667,7 +650,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 
 .sv{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;opacity:0;visibility:hidden;transition:all .28s var(--ease-standard);display:flex;align-items:center;justify-content:center;padding:16px}
 .sv.on{opacity:1;visibility:visible}
-.ss{width:100%;max-width:760px;height:min(600px,88dvh);background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-xl);display:flex;overflow:hidden;transform:scale(.94) translateY(10px);opacity:0;transition:all .4s var(--ease-emphasized);box-shadow:var(--shadow-card)}
+.ss{width:100%;max-width:760px;height:min(600px,88%);background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-xl);display:flex;overflow:hidden;transform:scale(.94) translateY(10px);opacity:0;transition:all .4s var(--ease-emphasized);box-shadow:var(--shadow-card)}
 .sv.on .ss{transform:scale(1) translateY(0);opacity:1}
 .ss-tabs{width:210px;flex-shrink:0;background:var(--surface2);border-right:1px solid var(--outline-variant);padding:16px 10px;overflow-y:auto}
 .ss-tabs-title{font-family:var(--fd);font-size:1.02rem;font-weight:600;padding:6px 10px 16px;color:var(--on-surface)}
@@ -763,32 +746,9 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 .asc-name{font-size:.88rem;font-weight:600;color:var(--on-surface)}
 .asc-desc{font-size:.74rem;color:var(--on-surface-dim);line-height:1.5}
 
-/* ============ MOBILE SETTINGS SELECTOR ============ */
-.ss-mobile-selector{display:none;position:relative;padding:10px;flex-shrink:0}
-.ss-mobile-select-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;background:var(--surface3);border:1px solid var(--outline-variant);border-radius:var(--radius-m);color:var(--on-surface);cursor:pointer;font-family:var(--f);font-size:.85rem;font-weight:500;transition:all .22s var(--ease-standard)}
-.ss-mobile-select-btn:hover{background:var(--surface2)}
-.ss-mobile-select-btn:active{transform:scale(.98)}
-.ss-mobile-select-btn .material-icons-round{font-size:20px;flex-shrink:0;transition:transform .3s var(--ease-spring)}
-.ss-mobile-selector.open .ss-mobile-select-btn .material-icons-round{transform:rotate(180deg)}
-.ss-mobile-select-menu{position:fixed;background:var(--surface2);border:1px solid var(--outline);border-radius:var(--radius-m);box-shadow:var(--shadow-menu);z-index:999;display:none;flex-direction:column;padding:4px;max-height:calc(100dvh - 200px);overflow-y:auto}
-.ss-mobile-selector.open .ss-mobile-select-menu{display:flex}
-.ss-mobile-option{display:flex;align-items:center;padding:11px 12px;min-height:var(--touch-min);background:none;border:none;color:var(--on-surface-variant);cursor:pointer;font-family:var(--f);font-size:.85rem;font-weight:400;transition:all .18s var(--ease-standard);border-radius:var(--radius-s);width:100%;text-align:left;margin-bottom:0;white-space:nowrap}
-.ss-mobile-option:hover{background:var(--surface3);color:var(--on-surface)}
-.ss-mobile-option:active{transform:scale(.97)}
-
-@media (max-width:640px){
-  .ss{flex-direction:column;height:92dvh;max-width:100%}
-  .ss-tabs{width:100%;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;border-right:none;border-bottom:1px solid var(--outline-variant);padding:0}
-  .ss-tabs-title{display:block;padding:12px 16px;font-family:var(--fd);font-size:.95rem;font-weight:600;color:var(--on-surface)}
-  .ss-mobile-selector{display:flex}
-  .ss-tab{display:none!important}
-  .theme-opt span.theme-label{display:none}
-  .aura-services-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
-}
-
 #memPanel{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:550;opacity:0;visibility:hidden;transition:all .28s var(--ease-standard);display:flex;align-items:center;justify-content:center;padding:16px}
 #memPanel.on{opacity:1;visibility:visible}
-.mem-sheet{width:100%;max-width:480px;max-height:80dvh;background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-xl);transform:scale(.94) translateY(10px);opacity:0;transition:all .4s var(--ease-emphasized);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-card)}
+.mem-sheet{width:100%;max-width:480px;max-height:80%;background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-xl);transform:scale(.94) translateY(10px);opacity:0;transition:all .4s var(--ease-emphasized);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-card)}
 #memPanel.on .mem-sheet{transform:scale(1) translateY(0);opacity:1}
 .mem-hdr{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 12px;border-bottom:1px solid var(--outline-variant)}
 .mem-hdr-l{display:flex;align-items:center;gap:10px}
@@ -817,7 +777,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 .msh{width:100%;max-width:420px;background:var(--surface2);border:1px solid var(--outline);border-radius:var(--radius-xl);padding:24px 24px 26px;transform:scale(.92) translateY(14px);transition:transform .4s var(--ease-emphasized);box-shadow:var(--shadow-card)}
 .mv.on .msh{transform:scale(1) translateY(0)}
 .m-badge{width:48px;height:48px;border-radius:var(--radius-m);display:grid;place-items:center;font-size:1.5rem;margin-bottom:16px}
-.m-badge.wn{background:rgba(255,167,38,.12)}
+.m-badge.wn{background:rgba(255,167,38,.12);color:#ffa726}
 .m-badge.adx{background:var(--primary-container)}
 .msh h2{font-size:clamp(1rem,4vw,1.1rem);font-weight:500;font-family:var(--fd);margin-bottom:10px;color:var(--on-surface)}
 .msh p{font-size:.9rem;font-weight:400;color:var(--on-surface-variant);line-height:1.6;margin-bottom:6px}
@@ -832,12 +792,12 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 
 #v4Modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:650;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s ease}
 #v4Modal.on{opacity:1;visibility:visible}
-.v4-sheet{width:100%;max-width:460px;max-height:88dvh;overflow-y:auto;background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-xl);padding:28px 26px 26px;transform:scale(.92) translateY(14px);transition:transform .46s var(--ease-emphasized),opacity .3s ease;box-shadow:var(--shadow-card);opacity:0}
+.v4-sheet{width:100%;max-width:460px;max-height:88%;overflow-y:auto;background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-xl);padding:28px 26px 26px;transform:scale(.92) translateY(14px);transition:transform .46s var(--ease-emphasized),opacity .3s ease;box-shadow:var(--shadow-card);opacity:0}
 #v4Modal.on .v4-sheet{transform:scale(1) translateY(0);opacity:1}
 .v4-sheet::-webkit-scrollbar{width:4px}
 .v4-sheet::-webkit-scrollbar-thumb{background:var(--outline);border-radius:2px}
 .v4-logo-row{display:flex;align-items:center;gap:10px;margin-bottom:20px}
-.v4-logo-row img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:var(--surface3)}
+.v4-logo-row img{width:34px;height:34px;object-fit:contain}
 .v4-logo-row span{font-family:var(--fd);font-size:1rem;font-weight:700;background:var(--accent-grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 .v4-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:50px;margin-bottom:12px;background:var(--primary-container);border:1px solid rgba(139,123,255,.3);color:var(--primary);font-size:.72rem;font-weight:700;letter-spacing:.04em}
 .v4-title{font-family:var(--fd);font-size:clamp(1.25rem,5vw,1.55rem);font-weight:600;margin-bottom:8px;line-height:1.2;color:var(--on-surface)}
@@ -854,10 +814,10 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 .v4-avanti:hover{opacity:.9;transform:translateY(-1px)}
 .v4-avanti:active{transform:scale(.96);opacity:1}
 
-#toast{position:fixed;bottom:calc(88px + var(--sab));left:50%;transform:translateX(-50%) translateY(24px);background:var(--surface3);border:1px solid var(--outline);border-radius:var(--radius-m);padding:12px 20px;font-size:.86rem;font-weight:400;color:var(--on-surface);opacity:0;transition:all .35s var(--ease-standard);pointer-events:none;white-space:nowrap;z-index:999;box-shadow:var(--shadow-toast);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;bottom:calc(var(--input-h) + 12px);left:50%;transform:translateX(-50%) translateY(24px);background:var(--surface3);border:1px solid var(--outline);border-radius:var(--radius-m);padding:12px 20px;font-size:.86rem;font-weight:400;color:var(--on-surface);opacity:0;transition:all .35s var(--ease-standard);pointer-events:none;width:max-content;text-align:center;line-height:1.4;z-index:999;box-shadow:var(--shadow-toast);max-width:min(440px,calc(100vw - 32px))}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-#scrollBtn{position:fixed;bottom:calc(90px + var(--sab));right:16px;width:44px;height:44px;border-radius:50%;background:var(--surface2);border:1px solid var(--outline);display:none;place-items:center;cursor:pointer;color:var(--on-surface-variant);z-index:50;box-shadow:var(--shadow-scroll);transition:all .25s var(--ease-spring)}
+#scrollBtn{position:absolute;bottom:calc(var(--input-h) + 8px);left:50%;margin-left:-22px;width:44px;height:44px;border-radius:50%;background:var(--surface2);border:1px solid var(--outline);display:none;place-items:center;cursor:pointer;color:var(--on-surface-variant);z-index:50;box-shadow:var(--shadow-scroll);transition:all .25s var(--ease-spring)}
 #scrollBtn.show{display:grid}
 #scrollBtn:hover{color:var(--on-surface);background:var(--surface3)}
 #scrollBtn:active{transform:scale(.85)}
@@ -867,14 +827,14 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
    NAVBAR SECONDARIA — DRAWER FILE & MEDIA DELLA CHAT
 ================================================================ */
 #mediaDrawer{
-  position:fixed;top:12px;bottom:12px;right:12px;width:320px;max-width:calc(100vw - 24px);
+  position:fixed;top:calc(12px + var(--sat));bottom:calc(12px + var(--sab));right:calc(12px + var(--sar));width:320px;max-width:calc(100vw - 24px);
   background:var(--sidebar-bg);border:1px solid var(--outline);border-radius:var(--radius-xl);
   box-shadow:var(--shadow-card);
-  transform:translateX(calc(100% + 24px));opacity:0;
-  transition:transform .5s var(--ease-emphasized),opacity .38s ease;
+  transform:translateX(calc(100% + 24px + var(--sar)));opacity:0;visibility:hidden;
+  transition:transform .5s var(--ease-emphasized),opacity .38s ease,visibility .38s;
   z-index:210;display:flex;flex-direction:column;overflow:hidden;
 }
-#mediaDrawer.open{transform:translateX(0);opacity:1}
+#mediaDrawer.open{transform:none;opacity:1;visibility:visible}
 .md-hdr{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 10px;flex-shrink:0;border-bottom:1px solid var(--outline-variant)}
 .md-title{font-family:var(--fd);font-size:1rem;font-weight:600;color:var(--on-surface);display:flex;align-items:center;gap:8px}
 .md-title .material-icons-round{font-size:19px;color:var(--primary)}
@@ -909,11 +869,133 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 .md-file-name{font-size:.82rem;font-weight:500;color:var(--on-surface);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .md-file-meta{font-size:.68rem;color:var(--on-surface-dim);text-transform:uppercase;letter-spacing:.03em}
 
-@media (max-width:480px){
-  #sidebar,#mediaDrawer{top:8px;bottom:8px;left:8px}
-  #mediaDrawer{left:auto;right:8px}
-  .chat-inner{padding:20px 4px 0}
-  .h-chat-name{max-width:130px}
+
+/* ============ COMPONENTI CONDIVISI ============ */
+button{font-family:inherit}
+.material-icons-round{width:1em;overflow:hidden;flex-shrink:0;user-select:none}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+#ui:focus-visible,.sb-search-box input:focus-visible,.sta:focus-visible{outline:none}
+.cl-ico{font-size:17px!important;opacity:.6}
+#chatList .cl-empty{cursor:default;font-size:.8rem;color:var(--on-surface-dim);white-space:normal;line-height:1.5;background:none!important;transform:none!important}
+.w-note{font-size:.82rem;color:var(--red)}
+#welcomeWrap .w-icon img{width:100%;height:100%;animation:none}
+
+.nw-in{display:inline;animation:nwFade .5s ease-out both}
+@keyframes nwFade{from{opacity:0}to{opacity:1}}
+
+.user-file{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--on-surface-variant);padding:2px 0}
+.user-file .material-icons-round{font-size:16px;color:var(--primary)}
+.user-file span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bubble-user p{margin:0;white-space:pre-wrap}
+
+.msg-error{display:flex;align-items:flex-start;gap:8px;color:var(--red);font-size:.9rem;line-height:1.5}
+.msg-error .material-icons-round{font-size:19px;margin-top:2px}
+.retry-btn{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:9px 16px;min-height:var(--touch-min);border-radius:50px;background:var(--primary-container);border:1px solid rgba(139,123,255,.3);color:var(--primary);font-size:.84rem;font-weight:500;cursor:pointer}
+.retry-btn .material-icons-round{font-size:18px}
+/* si può rigenerare solo l'ultima risposta */
+.msg-row:not(:last-child) .act-regen{display:none}
+.msg-row.nyra .msg-acts{margin-left:-10px}
+
+.edit-bar{display:none;align-items:center;gap:8px;padding:0 6px 0 16px;font-size:.82rem;color:var(--on-surface-variant)}
+.edit-bar.on{display:flex}
+.edit-bar .material-icons-round{font-size:16px;color:var(--primary)}
+.edit-bar button{margin-left:auto;min-height:var(--touch-min);padding:0 14px;background:none;border:none;color:var(--primary);font-size:.84rem;font-weight:600;cursor:pointer}
+
+.code-block{margin:12px 0;border:1px solid var(--outline);border-radius:var(--radius-m);background:var(--surface2);overflow:hidden;max-width:100%}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 14px;border-bottom:1px solid var(--outline-variant)}
+.bubble-nyra .code-block pre{margin:0;border:none;border-radius:0;background:none;padding:12px 14px}
+
+html[data-theme="light"] .tgl input:checked~.tgl-tr .tgl-th{background:#fff}
+
+/* ============ TOUCH ============ */
+@media (hover:none),(pointer:coarse){
+  .cib-more{opacity:1;width:40px;height:40px;margin-right:-6px}
+  .act{width:44px;height:44px}
+  .msg-acts{gap:0}
+  .msg-row.nyra .msg-acts{margin-left:-13px}
+  .com-item{min-height:48px}
+  .md-x,.mem-x,.ss-x,.mem-del,.fc-dl,.fc-adx,.sb-settings-gear,.sb-brand{min-width:44px;min-height:44px}
+  .fp .rx{width:28px;height:28px;top:-10px;right:-10px}
+  .fp .rx .material-icons-round{font-size:16px}
+  .copy-code{min-height:40px!important}
+  /* sotto i 16px iOS ingrandisce la pagina quando si tocca un campo */
+  #ui,.sta,.sb-search-box input{font-size:16px}
+  .sld{height:6px}
+  .sld::-webkit-slider-thumb{width:26px;height:26px}
+  /* con la tastiera aperta lo spazio serve alla conversazione */
+  .input-wrap:has(#ui:focus) .gem-disclaimer{display:none}
+}
+
+/* ============ TABLET E TELEFONO ============ */
+@media (max-width:919px){
+  /* lo stato "compresso" salvato da desktop qui non deve valere */
+  #sidebar,#sidebar.collapsed{width:min(320px,calc(100vw - 56px))}
+  .glow-backdrop::before,.glow-backdrop::after{animation:none;filter:blur(60px)}
+  .glow-backdrop::before{width:320px;height:320px}
+  .glow-backdrop::after{width:260px;height:260px}
+  #ov{backdrop-filter:none}
+  header{padding-top:calc(var(--sat) + 6px);padding-bottom:6px}
+  .h-center{align-items:flex-start;padding-left:4px}
+}
+@media (min-width:920px){
+  .h-new{display:none!important}
+  #sidebar.collapsed .sb-title,#sidebar.collapsed .sb-collapse-btn,#sidebar.collapsed .sb-tempchat-btn,
+  #sidebar.collapsed .sb-sec-label,#sidebar.collapsed .sb-prof-info,#sidebar.collapsed .sb-settings-gear,
+  #sidebar.collapsed .sb-search-box,#sidebar.collapsed .lbl{display:none}
+  #sidebar.collapsed .don-strip{display:none!important}
+  #sidebar.collapsed .sb-top,#sidebar.collapsed .sb-nav-item,#sidebar.collapsed .sb-profile-row{justify-content:center}
+  #sidebar.collapsed .sb-newchat{justify-content:center;padding:11px}
+  #sidebar.collapsed .sb-newchat .material-icons-round{color:var(--primary)}
+  /* resta nel layout, così il profilo rimane in fondo */
+  #sidebar.collapsed #chatList{visibility:hidden}
+}
+@media (min-width:1180px){
+  .main-col{margin-right:0;transition:margin .5s var(--ease-emphasized)}
+  .main-col.md-open{margin-right:332px}
+}
+
+@media (max-width:640px){
+  .sv{padding:0}
+  .ss{position:relative;flex-direction:column;width:100%;max-width:100%;height:var(--app-h);max-height:none;border:none;border-radius:0;padding-top:var(--sat)}
+  .ss-tabs{width:100%;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;border-right:none;border-bottom:1px solid var(--outline-variant);padding:60px 16px 12px;scrollbar-width:none;background:none}
+  .ss-tabs::-webkit-scrollbar{display:none}
+  .ss-tabs-title{position:absolute;top:calc(var(--sat) + 14px);left:18px;padding:0;font-size:1.15rem}
+  .ss-x{position:absolute;top:calc(var(--sat) + 8px);right:12px;width:44px;height:44px}
+  .ss-tab{width:auto;flex-shrink:0;margin:0;padding:9px 14px;gap:7px;border-radius:50px;border:1px solid var(--outline-variant);background:var(--surface2);white-space:nowrap}
+  .ss-panels{min-height:0}
+  .ss-hdr{padding:14px 18px 10px;border-bottom:none}
+  .ss-body{padding:4px 16px calc(24px + var(--sab))}
+  .theme-opt{flex-direction:column;gap:4px;min-height:60px}
+  .sld-w{flex:1;max-width:150px}.sld{width:100%}
+  /* le finestre diventano fogli dal basso, a portata di pollice */
+  #memPanel,.mv,#v4Modal{align-items:flex-end;padding:0}
+  .mem-sheet,.msh,.v4-sheet{max-width:100%;border-radius:var(--radius-xl) var(--radius-xl) 0 0;border-width:1px 0 0;padding-bottom:calc(20px + var(--sab))}
+  .mem-sheet{max-height:85%;padding-bottom:var(--sab)}
+  .v4-sheet{max-height:92%}
+  .bubble-user{max-width:88%}
+  .bubble-nyra{max-width:100%;width:100%}
+  .filecard{max-width:100%}
+  .chat-inner{padding:12px 8px 0}
+  .input-area{padding-left:calc(8px + var(--sal));padding-right:calc(8px + var(--sar));padding-bottom:calc(8px + var(--sab))}
+}
+@media (max-width:360px){
+  .tools-btn .lbl{display:none}
+  .tools-btn{width:44px;padding:0;justify-content:center}
+}
+/* telefono in orizzontale: l'altezza è poca, si stringe tutto ciò che non è conversazione */
+@media (max-height:480px){
+  #welcomeWrap{padding-top:4px}
+  .w-icon{width:44px;height:44px;margin-bottom:8px}
+  .w-suggestions{margin-top:12px}
+  .gem-disclaimer{display:none}
+  .input-area{padding-top:4px;padding-bottom:calc(6px + var(--sab))}
+  .input-top{padding-top:8px;padding-bottom:0}
+  .input-bottom{padding-bottom:4px}
+  #ui{max-height:72px}
+  .sb-top{padding-top:8px;padding-bottom:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
 }
 </style>
 </head>
@@ -921,16 +1003,16 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 
 <div class="app-shell">
   <div class="glow-backdrop"></div>
-  <div id="ov" onclick="closeSB()"></div>
+  <div id="ov" onclick="closeSB();toggleMediaDrawer(false)"></div>
 
   <div id="sidebar">
     <div class="sb-top">
-      <button class="sb-brand" onclick="toggleCollapse()" style="background:none;border:none;padding:0;cursor:pointer;" title="Espandi">
-        <div class="sb-logo"><img src="/images/nyra-nobg.png" alt="Nyra" onerror="this.style.display='none'"/></div>
+      <button class="sb-brand" onclick="toggleCollapse()" style="background:none;border:none;padding:0;cursor:pointer;" title="Nyra" aria-label="Espandi o comprimi il menu">
+        <div class="sb-logo"><img src="/images/nyra-mark.png" alt="Nyra" onerror="this.style.display='none'"/></div>
         <span class="sb-title">Nyra</span>
       </button>
-      <button class="sb-collapse-btn" onclick="toggleCollapse()" title="Comprimi">
-        <span class="material-icons-round">unfold_less</span>
+      <button class="sb-collapse-btn" onclick="toggleCollapse()" title="Comprimi" aria-label="Comprimi il menu">
+        <span class="material-icons-round">menu_open</span>
       </button>
     </div>
 
@@ -938,7 +1020,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
       <button class="sb-newchat" onclick="newChat()">
         <span class="material-icons-round">add_comment</span><span class="lbl">Nuova chat</span>
       </button>
-      <button class="sb-tempchat-btn" onclick="newTempChat()" title="Nuova chat temporanea (non salvata)">
+      <button class="sb-tempchat-btn" onclick="newTempChat()" title="Nuova chat temporanea (non salvata)" aria-label="Nuova chat temporanea">
         <span class="material-icons-round">visibility_off</span>
       </button>
     </div>
@@ -950,7 +1032,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
     </div>
     <div class="sb-search-box" id="sbSearchBox">
       <span class="material-icons-round">search</span>
-      <input type="text" id="chatSearchInput" placeholder="Cerca conversazioni..." oninput="renderList()"/>
+      <input type="text" id="chatSearchInput" placeholder="Cerca conversazioni..." aria-label="Cerca conversazioni" enterkeyhint="search" oninput="renderList()"/>
     </div>
 
     <div class="sb-sec-label">Cronologia</div>
@@ -971,7 +1053,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
         <a href="https://aurastudioitalia.it/dona" target="_blank" rel="noopener" class="don-strip-btn">☕ Dona ora</a>
       </div>
 
-      <div class="sb-profile-row" onclick="togProfileMenu()">
+      <div class="sb-profile-row" role="button" tabindex="0" aria-label="Menu account" onclick="togProfileMenu()" onkeydown="if(event.key==='Enter'&&event.target===this)togProfileMenu()">
         <div class="sb-av" id="hdrAv">
           <img id="hdrAvImg" src="" alt="" style="display:none"/>
           <span id="hdrAvLtr">N</span>
@@ -980,8 +1062,8 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
           <span class="sb-prof-name" id="pmName">Utente</span>
           <span class="sb-prof-sub">Account Aura</span>
         </div>
-        <button class="sb-settings-gear" onclick="event.stopPropagation();openSett()" title="Impostazioni">
-          <span class="material-icons-round">tune</span>
+        <button class="sb-settings-gear" onclick="event.stopPropagation();openSett()" title="Impostazioni" aria-label="Impostazioni">
+          <span class="material-icons-round">settings</span>
         </button>
       </div>
     </div>
@@ -990,7 +1072,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
   <div id="profileMenu">
     <div class="pm-items">
       <button class="pm-item" onclick="openSett();closeProfileMenu()">
-        <span class="material-icons-round">tune</span>Impostazioni
+        <span class="material-icons-round">settings</span>Impostazioni
       </button>
       <button class="pm-item" onclick="openMemPanel();closeProfileMenu()">
         <span class="material-icons-round">psychology</span>Memoria
@@ -1004,14 +1086,17 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
   <div class="main-col" id="mainCol">
     <header>
       <!-- bottone Apri menu - visibile solo da mobile -->
-      <button class="h-menu-toggle" id="mobileMenuBtn" onclick="togSB()" title="Apri menu">
-        <span class="material-icons-round" id="sbToggleIcon">menu</span>
+      <button class="h-menu-toggle" id="mobileMenuBtn" onclick="togSB()" title="Apri menu" aria-label="Apri menu">
+        <span class="material-icons-round">menu</span>
       </button>
       <div class="h-center">
         <div class="h-chat-name" id="hdrName">Nyra</div>
       </div>
+      <button class="h-media-toggle h-new" onclick="newChat()" title="Nuova chat" aria-label="Nuova chat">
+        <span class="material-icons-round">add_comment</span>
+      </button>
       <!-- bottone Media & File chat, in alto a destra -->
-      <button class="h-media-toggle" id="mediaToggleBtn" onclick="toggleMediaDrawer()" title="File e media della chat">
+      <button class="h-media-toggle" id="mediaToggleBtn" onclick="toggleMediaDrawer()" title="File e media della chat" aria-label="File e media della chat">
         <span class="material-icons-round">perm_media</span>
       </button>
     </header>
@@ -1022,43 +1107,37 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
       <div class="chat-spacer"></div>
     </div>
 
-    <button id="scrollBtn" onclick="forceScrollBottom()">
+    <button id="scrollBtn" onclick="forceScrollBottom()" title="Vai in fondo" aria-label="Vai in fondo">
       <span class="material-icons-round">keyboard_arrow_down</span>
     </button>
 
     <div class="input-area">
       <div class="input-wrap">
-        <div class="search-flag-row">
-          <button class="search-flag-chip" id="searchFlagChip" onclick="toggleWebSearch()" title="Forza la ricerca sul web per il prossimo messaggio">
-            <span class="material-icons-round" id="searchFlagIcon">travel_explore</span>
-            <span id="searchFlagLabel">Ricerca web: Auto</span>
-          </button>
-        </div>
+        <div class="edit-bar" id="editBar"><span class="material-icons-round">edit</span><span>Modifica dell'ultimo messaggio</span><button onclick="cancelEdit()">Annulla</button></div>
 
         <div id="fps" style="position:relative"></div>
 
         <div class="input-pill">
           <div class="input-top">
-            <div class="input-nyra-logo" id="inputLogo"></div>
-            <textarea id="ui" placeholder="Chiedi a Nyra..." rows="1"
+            <textarea id="ui" placeholder="Chiedi a Nyra..." aria-label="Messaggio per Nyra" rows="1"
               oninput="onInp(this)"
-              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+              onkeydown="onInpKey(event)"></textarea>
           </div>
           <div class="input-bottom">
             <div class="input-left-btns">
-              <label for="fi" class="ipt-btn" title="Allega file">
+              <button class="ipt-btn" title="Allega file" aria-label="Allega file" onclick="document.getElementById('fi').click()">
                 <span class="material-icons-round">add</span>
-              </label>
-              <input type="file" id="fi" multiple accept="image/*,.txt,.csv,.md,.pdf"/>
-              <button class="tools-btn" id="toolsBtn" onclick="togToolsMenu(event)">
-                <span class="material-icons-round">tune</span>Strumenti
+              </button>
+              <input type="file" id="fi" multiple accept="image/*,.txt,.csv,.md,.json,.pdf,application/pdf"/>
+              <button class="tools-btn" id="searchBtn" onclick="toggleWebSearch()" aria-pressed="false" aria-label="Cerca sul web" title="Chiedi a Nyra informazioni aggiornate dal web">
+                <span class="material-icons-round">travel_explore</span><span class="lbl">Cerca</span>
               </button>
             </div>
             <div class="input-right-btns">
-              <div class="speed-chip" onclick="togModelMenu(event)">
+              <button class="speed-chip" onclick="togModelMenu()" title="Cambia modello" aria-haspopup="menu">
                 <span class="ai-logo openai" id="chipModelLogo" aria-hidden="true"></span>
                 <span id="chipModelName">Modello</span>
-              </div>
+              </button>
               <button id="send-btn" onclick="handleSendBtn()">
                 <span class="material-icons-round" id="send-icon">arrow_upward</span>
               </button>
@@ -1068,7 +1147,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 
         <div class="gem-disclaimer">
           <span class="material-icons-round">lock</span>
-          Nyra è un'AI e può commettere errori. <a href="https://privacy.aurastudioitalia.it/privacypolicy" onclick="return false">Privacy su Aura</a>
+          Nyra è un'AI e può commettere errori. <a href="https://privacy.aurastudioitalia.it/privacypolicy" target="_blank" rel="noopener">Privacy su Aura</a>
         </div>
       </div>
     </div>
@@ -1078,7 +1157,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
   <div id="mediaDrawer">
     <div class="md-hdr">
       <div class="md-title"><span class="material-icons-round">perm_media</span>File &amp; Media</div>
-      <button class="md-x" onclick="toggleMediaDrawer(false)"><span class="material-icons-round">close</span></button>
+      <button class="md-x" onclick="toggleMediaDrawer(false)" aria-label="Chiudi"><span class="material-icons-round">close</span></button>
     </div>
     <div class="md-tabs">
       <button class="md-tab active" id="mdTabMedia" onclick="switchMediaTab('media')">
@@ -1091,17 +1170,6 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
     <div class="md-body" id="mdBody"></div>
   </div>
 
-</div>
-
-<div id="toolsMenu">
-  <div class="tm-item" id="tmSearch" onclick="toggleWebSearch()">
-    <span class="material-icons-round">travel_explore</span>
-    <div class="tm-info">
-      <div class="tm-name">Cerca sul Web</div>
-      <div class="tm-desc">Forza Nyra a cercare fonti aggiornate online</div>
-    </div>
-    <div class="tm-check"></div>
-  </div>
 </div>
 
 <div id="modelMenu">
@@ -1132,22 +1200,6 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
   <div class="ss">
     <div class="ss-tabs">
       <div class="ss-tabs-title">Impostazioni</div>
-      <div class="ss-mobile-selector" id="ssMobileSelector">
-        <button class="ss-mobile-select-btn" onclick="togSsMobileMenu(event)">
-          <span id="ssMobileSelectLabel">Generale</span>
-          <span class="material-icons-round">expand_more</span>
-        </button>
-        <div class="ss-mobile-select-menu">
-          <button class="ss-mobile-option" onclick="switchSettTab('generale');togSsMobileMenu()">Generale</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('modelli');togSsMobileMenu()">Intelligenza</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('aspetto');togSsMobileMenu()">Chat &amp; Aspetto</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('istruzioni');togSsMobileMenu()">Istruzioni</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('privacy');togSsMobileMenu()">Privacy &amp; Dati</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('dati');togSsMobileMenu()">Gestione Dati</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('altro');togSsMobileMenu()">Altro da Aura</button>
-          <button class="ss-mobile-option" onclick="switchSettTab('info');togSsMobileMenu()">Informazioni</button>
-        </div>
-      </div>
       <button class="ss-tab active" data-tab="generale" onclick="switchSettTab('generale')">
         <span class="material-icons-round">tune</span>Generale
       </button>
@@ -1179,7 +1231,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
           <div class="ss-t" id="ssPanelTitle">Generale</div>
           <div class="ss-sub" id="ssPanelSub">Preferenze principali di Nyra</div>
         </div>
-        <button class="ss-x" onclick="closeSett()"><span class="material-icons-round">close</span></button>
+        <button class="ss-x" onclick="closeSett()" aria-label="Chiudi"><span class="material-icons-round">close</span></button>
       </div>
       <div class="ss-body">
         <div class="ss-panel active" data-panel="generale">
@@ -1189,12 +1241,12 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
               <label class="tgl"><input type="checkbox" id="s-tempdefault" onchange="saveSett()"><span class="tgl-tr"><span class="tgl-th"></span></span></label>
             </div>
             <div class="ss-rd" style="padding:0 2px">
-              ⚠️ Le chat temporanee <strong>non vengono salvate</strong> sui server di Aura e non sono recuperabili una volta chiusa la conversazione.
+              Le chat temporanee <strong>non vengono salvate</strong> sui server di Aura e non sono recuperabili una volta chiusa la conversazione.
               <strong>Attenzione: questo NON equivale a una crittografia end-to-end (E2EE)</strong>.
             </div>
           </div>
           <div class="ss-row">
-            <div class="ss-ri"><span class="ss-rt">Ricerca sul web di default</span><span class="ss-rd">Attiva lo strumento di ricerca forzata su ogni nuova chat</span></div>
+            <div class="ss-ri"><span class="ss-rt">Ricerca sul web di default</span><span class="ss-rd">Chiedi a Nyra informazioni aggiornate in ogni nuova chat</span></div>
             <label class="tgl"><input type="checkbox" id="s-searchdefault" onchange="saveSett()"><span class="tgl-tr"><span class="tgl-th"></span></span></label>
           </div>
           <div class="ss-row ss-row-tap" onclick="openMemPanel()">
@@ -1318,11 +1370,11 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 
         <!-- [NEW] Sezione "Informazioni" -->
         <div class="ss-panel" data-panel="info">
-          <a class="ss-row ss-row-tap" style="text-decoration:none;color:inherit" href="https://aurastudioitalia.it/supporto" target="_blank" rel="noopener">
+          <a class="ss-row ss-row-tap" style="text-decoration:none;color:inherit" href="https://support.aurastudioitalia.it" target="_blank" rel="noopener">
             <div class="ss-ri"><span class="ss-rt">Supporto</span><span class="ss-rd">Centro assistenza e contatti Aura</span></div>
             <span class="material-icons-round" style="color:var(--on-surface-dim);font-size:20px">open_in_new</span>
           </a>
-          <a class="ss-row ss-row-tap" style="text-decoration:none;color:inherit" href="https://aurastudioitalia.it/termini" target="_blank" rel="noopener">
+          <a class="ss-row ss-row-tap" style="text-decoration:none;color:inherit" href="https://privacy.aurastudioitalia.it/tos" target="_blank" rel="noopener">
             <div class="ss-ri"><span class="ss-rt">Termini di Servizio</span><span class="ss-rd">Condizioni d'uso di Nyra e dei servizi Aura</span></div>
             <span class="material-icons-round" style="color:var(--on-surface-dim);font-size:20px">open_in_new</span>
           </a>
@@ -1345,7 +1397,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
         <div class="mem-ico"><span class="material-icons-round">psychology</span></div>
         <div><div class="mem-title">Memoria di Nyra</div><div class="mem-count" id="memCount">0/30 ricordi</div></div>
       </div>
-      <button class="mem-x" onclick="closeMemPanel()"><span class="material-icons-round">close</span></button>
+      <button class="mem-x" onclick="closeMemPanel()" aria-label="Chiudi"><span class="material-icons-round">close</span></button>
     </div>
     <div id="memList"></div>
     <div class="mem-ftr">
@@ -1357,7 +1409,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 <!-- ============ WARNING MODAL ============ -->
 <div class="mv" id="mWN">
   <div class="msh">
-    <div class="m-badge wn">⚠️</div>
+    <div class="m-badge wn"><span class="material-icons-round">info</span></div>
     <h2>Nota bene</h2>
     <p>Nyra <strong>non sostituisce un professionista</strong>. Per questioni mediche o emotive critiche, consulta un esperto.</p>
     <p>L'AI può generare informazioni inesatte. Verifica sempre i fatti importanti.</p>
@@ -1385,7 +1437,7 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
 <div id="v4Modal" onclick="if(event.target===this)closeV4Modal()">
   <div class="v4-sheet">
     <div class="v4-logo-row">
-      <img src="/images/nyra-nobg.png" alt="Nyra" onerror="this.style.display='none'"/>
+      <img src="/images/nyra-mark.png" alt="Nyra" onerror="this.style.display='none'"/>
       <span>Nyra</span>
     </div>
     <div class="v4-badge">
@@ -1428,22 +1480,18 @@ html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ================================================================
    SVG / LOGO HELPERS
 ================================================================ */
 function gemStarSVG(size) {
-  return `<img src="/images/nyra-nobg.png" width="${size}" height="${size}" alt="Nyra Logo" loading="lazy" onerror="this.style.display='none'">`;
+  return `<img src="/images/nyra-mark.png" width="${size}" height="${size}" alt="Nyra" onerror="this.style.display='none'">`;
 }
 function welcomeStarSVG() {
-  return `<img class="gem-star" src="/images/nyra-nobg.png" width="76" height="76" alt="Nyra Logo" onerror="this.style.display='none'">`;
+  return `<img class="gem-star" src="/images/nyra-mark.png" width="76" height="76" alt="" onerror="this.style.display='none'">`;
 }
-function inputLogoSVG() {
-  return `<img src="/images/nyra-nobg.png" width="22" height="22" alt="Nyra Logo" onerror="this.style.display='none'">`;
-}
-document.getElementById('inputLogo').innerHTML = inputLogoSVG();
 
 /* ================================================================
    MARKED — renderer personalizzato
@@ -1465,8 +1513,8 @@ renderer.code = function(codeOrObj, lang) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-  const langLabel = language ? `<span class="code-lang">${escapeHtml(language)}</span>` : '';
-  return `<pre>${langLabel}<button class="copy-code" onclick="copyCode(this)">Copia</button><code class="language-${escapeHtml(language)}">${escCode}</code></pre>`;
+  const langLabel = `<span class="code-lang">${escapeHtml(language) || 'testo'}</span>`;
+  return `<div class="code-block"><div class="code-head">${langLabel}<button type="button" class="copy-code">Copia</button></div><pre><code>${escCode}</code></pre></div>`;
 };
 renderer.image = function(hrefOrObj, title, text) {
   let href, alt;
@@ -1477,33 +1525,69 @@ renderer.image = function(hrefOrObj, title, text) {
 };
 marked.setOptions({ breaks: true, gfm: true, renderer });
 
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return Promise.reject(new Error('Appunti non disponibili'));
+}
 function copyCode(btn) {
-  const code = btn.parentElement.querySelector('code');
-  navigator.clipboard.writeText(code.innerText || '').then(() => {
-    btn.textContent = '✓';
+  const code = btn.closest('.code-block')?.querySelector('code');
+  copyText(code?.textContent || '').then(() => {
+    btn.textContent = 'Copiato';
     setTimeout(() => btn.textContent = 'Copia', 2000);
   }).catch(() => showToast('Copia non riuscita'));
+}
+// I pulsanti "Copia" vivono dentro HTML sanificato (senza onclick): un solo listener per tutti
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest?.('.copy-code');
+  if (btn) copyCode(btn);
+});
+
+/* ================================================================
+   MARKDOWN SICURO — il testo dell'AI può contenere HTML arbitrario:
+   passa sempre da qui, mai da marked.parse() direttamente.
+================================================================ */
+if (window.DOMPurify) {
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (node.tagName === 'A' && node.hasAttribute('href')) {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+}
+function md(text) {
+  if (!window.DOMPurify) return escapeHtml(text).replace(/\n/g, '<br>');
+  return DOMPurify.sanitize(marked.parse(text || ''), {
+    ADD_ATTR: ['target'],
+    FORBID_TAGS: ['style', 'form', 'textarea', 'select', 'video', 'audio'],
+    FORBID_ATTR: ['style', 'id', 'name']
+  });
+}
+function safeUrl(u) {
+  try { const p = new URL(u); return /^https?:$/.test(p.protocol) ? p.href : ''; } catch (e) { return ''; }
 }
 
 /* ================================================================
    STATO GLOBALE
 ================================================================ */
+const DEFAULT_SETT = {
+  tw: true,
+  tempDefault: false,
+  temp: 0.7,
+  sp: '',
+  modelId: 'openai/gpt-6-luna',
+  modelName: 'GPT-6 Luna',
+  searchDefault: false,
+  suggest: true,
+  adxAutoSave: false /* autorizzazione salvataggio automatico Aura Docs */
+};
+
 let chats = [],
     curI = 0,
-    sett = {
-      tw: true,
-      tempDefault: false,
-      temp: 0.7,
-      sp: '',
-      modelId: 'openai/gpt-6-luna',
-      modelName: 'GPT-6 Luna',
-      searchDefault: false,
-      suggest: true,
-      adxAutoSave: false /* autorizzazione salvataggio automatico Aura Docs */
-    },
+    sett = { ...DEFAULT_SETT },
     files = [],
     busy = false,
-    ldRow = null,
+    ready = false,    /* true quando le chat sono caricate */
+    live = null,      /* { chat, row } della risposta in corso */
     stopFlag = false,
     abortController = null,
     userScrolling = false,
@@ -1548,20 +1632,14 @@ function showToast(msg, dur = 2400) {
   _toastTimer = setTimeout(() => t.classList.remove('show'), dur);
 }
 
+const _scripts = {};
 function loadScriptOnce(src) {
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[data-dyn="${src}"]`);
-    if (existing) {
-      if (existing.dataset.loaded === '1') return resolve();
-      existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', reject);
-      return;
-    }
+  return _scripts[src] ||= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
-    s.dataset.dyn = src;
-    s.onload = () => { s.dataset.loaded = '1'; resolve(); };
-    s.onerror = reject;
+    s.onload = () => resolve();
+    // In caso di errore si dimentica lo script, così il tentativo successivo riparte da zero
+    s.onerror = () => { s.remove(); delete _scripts[src]; reject(new Error('Caricamento non riuscito')); };
     document.body.appendChild(s);
   });
 }
@@ -1579,6 +1657,7 @@ function applyTheme(theme) {
     resolved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
   document.documentElement.setAttribute('data-theme', resolved);
+  document.getElementById('themeColor').content = resolved === 'light' ? '#f2f2f7' : '#0a0a0d';
   document.querySelectorAll('.theme-opt').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.themeVal === currentTheme);
   });
@@ -1634,6 +1713,13 @@ function forceScrollBottom() {
    SIDEBAR — gestione apertura/chiusura sospesa (mobile + desktop)
 ================================================================ */
 function isDesktop() { return window.innerWidth >= 920; }
+function isTouch() { return window.matchMedia('(pointer:coarse)').matches; }
+// Su touch il focus automatico farebbe comparire la tastiera senza che l'utente l'abbia chiesta
+function focusInput() { if (!isTouch()) document.getElementById('ui').focus(); }
+function syncOverlay() {
+  const open = document.getElementById('sidebar').classList.contains('open') || mediaDrawerOpen;
+  document.getElementById('ov').classList.toggle('on', !isDesktop() && open);
+}
 
 function togSB() {
   const s = document.getElementById('sidebar');
@@ -1643,23 +1729,17 @@ function togSB() {
     updateMainColMargin();
     try { localStorage.setItem('nsb_open', sidebarOpenDesktop ? '1' : '0'); } catch(e){}
   } else {
-    const op = s.classList.toggle('open');
-    document.getElementById('ov').classList.toggle('on', op);
-    if (op) renderList();
+    const op = !s.classList.contains('open');
+    if (op) { toggleMediaDrawer(false); renderList(); document.activeElement?.blur(); }
+    s.classList.toggle('open', op);
+    syncOverlay();
   }
-  updateSbToggleIcon();
 }
 function closeSB() {
   if (isDesktop()) return; // su desktop non esiste overlay di chiusura
   document.getElementById('sidebar').classList.remove('open');
-  document.getElementById('ov').classList.remove('on');
-  updateSbToggleIcon();
-}
-function updateSbToggleIcon() {
-  const icon = document.getElementById('sbToggleIcon');
-  if (!icon) return;
-  const isOpen = document.getElementById('sidebar').classList.contains('open');
-  icon.textContent = isOpen ? 'left_panel_close' : (isDesktop() ? 'left_panel_open' : 'menu');
+  closeProfileMenu();
+  syncOverlay();
 }
 function updateMainColMargin() {
   const mc = document.getElementById('mainCol');
@@ -1668,40 +1748,110 @@ function updateMainColMargin() {
   mc.classList.remove('sb-closed-margin');
   mc.classList.toggle('sb-collapsed-margin', sidebarCollapsed);
 }
-function toggleCollapse() {
-  sidebarCollapsed = !sidebarCollapsed;
-  document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
-  try { localStorage.setItem('nsc', sidebarCollapsed ? '1' : '0'); } catch (e) {}
+function setCollapsed(v) {
+  sidebarCollapsed = v;
+  document.getElementById('sidebar').classList.toggle('collapsed', v);
+  try { localStorage.setItem('nsc', v ? '1' : '0'); } catch (e) {}
   updateMainColMargin();
+}
+function toggleCollapse() {
+  if (isDesktop()) setCollapsed(!sidebarCollapsed);
 }
 function toggleChatSearch() {
   const box = document.getElementById('sbSearchBox');
+  if (isDesktop() && sidebarCollapsed) { setCollapsed(false); box.classList.remove('on'); }
   box.classList.toggle('on');
   if (box.classList.contains('on')) document.getElementById('chatSearchInput').focus();
   else { document.getElementById('chatSearchInput').value = ''; renderList(); }
 }
+// Solo il passaggio desktop ↔ mobile cambia la sidebar. Il resize scatta anche quando
+// si apre la tastiera del telefono, e in quel caso non deve chiudere nulla.
+let _wasDesktop = isDesktop();
 window.addEventListener('resize', () => {
-  const s = document.getElementById('sidebar');
-  if (isDesktop()) {
-    document.getElementById('ov').classList.remove('on');
-    s.classList.toggle('open', sidebarOpenDesktop);
-  } else {
-    s.classList.remove('open');
-  }
+  if (isDesktop() === _wasDesktop) return;
+  _wasDesktop = isDesktop();
+  document.getElementById('sidebar').classList.toggle('open', _wasDesktop && sidebarOpenDesktop);
+  closeProfileMenu(); closeModelMenu();
   updateMainColMargin();
-  updateSbToggleIcon();
+  syncOverlay();
 });
+
+/* ================================================================
+   TASTIERA E ALTEZZE — il composer resta sempre visibile
+================================================================ */
+function setupViewport() {
+  const root = document.documentElement;
+  // iOS non ridimensiona la pagina quando si apre la tastiera: lo si fa a mano
+  const vv = window.visualViewport;
+  if (vv) {
+    const sync = () => {
+      if (vv.scale > 1.01) return;            // zoom dell'utente, non tastiera
+      const kb = window.innerHeight - vv.height > 120;
+      if (kb) {
+        root.style.setProperty('--app-h', vv.height + 'px');
+        root.style.setProperty('--vv-top', vv.offsetTop + 'px');
+      } else {
+        root.style.removeProperty('--app-h');
+        root.style.removeProperty('--vv-top');
+      }
+      if (chats[curI]?.msgs.length) scrollB();
+    };
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+  }
+  // Toast e pulsante "vai in fondo" stanno sempre appena sopra il composer
+  const area = document.querySelector('.input-area');
+  new ResizeObserver(() => {
+    root.style.setProperty('--input-h', area.offsetHeight + 'px');
+    if (chats[curI]?.msgs.length) scrollB();
+  }).observe(area);
+}
+
+/* ================================================================
+   LIVELLI APERTI — Esc e tasto "indietro" di Android chiudono
+   l'elemento in primo piano invece di uscire dall'app
+================================================================ */
+const LAYERS = [
+  ['mAdx',        'on',   () => closeM('mAdx', '')],
+  ['mWN',         'on',   () => closeM('mWN', 'nwn')],
+  ['v4Modal',     'on',   () => closeV4Modal()],
+  ['memPanel',    'on',   () => closeMemPanel()],
+  ['modelMenu',   'open', () => closeModelMenu()],
+  ['profileMenu', 'open', () => closeProfileMenu()],
+  ['sv',          'on',   () => closeSett()],
+  ['mediaDrawer', 'open', () => toggleMediaDrawer(false)],
+  ['sidebar',     'open', () => closeSB()]
+];
+function topLayer() {
+  return LAYERS.find(([id, cls]) => (id !== 'sidebar' || !isDesktop()) &&
+    document.getElementById(id).classList.contains(cls));
+}
+function setupLayers() {
+  let watcher = null;
+  const sync = () => {
+    if (!window.CloseWatcher) return;
+    const open = !!topLayer();
+    if (open && !watcher) {
+      watcher = new CloseWatcher();
+      watcher.onclose = () => { watcher = null; topLayer()?.[2](); sync(); };
+    } else if (!open && watcher) { watcher.destroy(); watcher = null; }
+  };
+  const obs = new MutationObserver(sync);
+  LAYERS.forEach(([id]) => obs.observe(document.getElementById(id), { attributes: true, attributeFilter: ['class'] }));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !watcher) topLayer()?.[2]();
+  });
+}
 
 /* ================================================================
    DONATION STRIP
 ================================================================ */
 function initDonationStrip() {
-  if (localStorage.getItem('don_strip_closed')) return;
+  // il valore salvato è la data fino a cui restare nascosta
+  const hidden = () => Date.now() < Number(localStorage.getItem('don_strip_closed') || 0);
+  if (hidden()) return;
   setTimeout(() => {
-    if (!localStorage.getItem('don_strip_closed') && !sidebarCollapsed) {
-      const strip = document.getElementById('donStrip');
-      if (strip) strip.classList.add('show');
-    }
+    if (!hidden()) document.getElementById('donStrip').classList.add('show');
   }, 40000);
 }
 
@@ -1716,18 +1866,14 @@ function closeDonationStrip() {
    EXIT TEMP CHAT
 ================================================================ */
 function exitTempChat() {
-  if (!chats[curI] || !chats[curI].temp) return;
+  const c = chats[curI];
+  if (!c || !c.temp) return;
+  if (live && live.chat === c) doStop(true);
   chats.splice(curI, 1);
-  const firstRegular = chats.findIndex(c => !c.temp);
-  if (firstRegular >= 0) {
-    curI = firstRegular;
-  } else {
-    newCObj(false);
-    curI = 0;
-  }
+  newCObj(false);
   renderList();
   renderChat();
-  showToast('🔓 Chat temporanea chiusa');
+  showToast('Chat temporanea chiusa');
 }
 
 /* ================================================================
@@ -1739,11 +1885,14 @@ function openV4Modal() {
 function closeV4Modal() {
   document.getElementById('v4Modal').classList.remove('on');
   localStorage.setItem('nyra_v4_seen', '1');
+  setTimeout(checkNotice, 400);
 }
+function checkNotice() {
+  if (!localStorage.getItem('nwn')) document.getElementById('mWN').classList.add('on');
+}
+// Un avviso alla volta: prima le novità, poi la nota sui limiti dell'AI
 function checkV4Modal() {
-  if (!localStorage.getItem('nyra_v4_seen')) {
-    setTimeout(() => openV4Modal(), 1400);
-  }
+  setTimeout(localStorage.getItem('nyra_v4_seen') ? checkNotice : openV4Modal, 900);
 }
 
 /* ================================================================
@@ -1757,28 +1906,15 @@ function initPasteSupport() {
     if (!isInput && !isBody) return;
     const items = e.clipboardData?.items;
     if (!items || !items.length) return;
-    let pastedCount = 0;
-    for (const item of items) {
-      if (item.kind !== 'file') continue;
-      const file = item.getAsFile();
-      if (!file) continue;
-      const supported = file.type.startsWith('image/') ||
-                        file.type === 'text/plain' ||
-                        file.type === 'application/pdf';
-      if (!supported) continue;
-      if (files.length >= 5) { showToast('Massimo 5 file allegabili'); break; }
-      files.push(file);
-      pastedCount++;
-    }
+    const pasted = [...items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (!pasted.length) return;
+    const pastedCount = addFiles(pasted);
     if (pastedCount > 0) {
       e.preventDefault();
-      renderFP();
-      updateSendBtn();
       const fpsEl = document.getElementById('fps');
       const badge = document.createElement('div');
       badge.className = 'paste-badge';
-      badge.textContent = `📋 ${pastedCount} file incollat${pastedCount > 1 ? 'i' : 'o'}`;
-      fpsEl.style.position = 'relative';
+      badge.textContent = `${pastedCount} file incollat${pastedCount > 1 ? 'i' : 'o'}`;
       fpsEl.appendChild(badge);
       setTimeout(() => badge.remove(), 1800);
       document.getElementById('ui').focus();
@@ -1812,7 +1948,7 @@ function renderNyraGallery(container, images) {
   wrap.className = 'nyra-gallery';
   const label = document.createElement('div');
   label.className = 'nyra-gallery-label';
-  label.innerHTML = `<span class="material-icons-round">photo_library</span>${images.length} immagine${images.length > 1 ? 'i' : ''} in questa risposta`;
+  label.innerHTML = `<span class="material-icons-round">photo_library</span>${images.length} ${images.length > 1 ? 'immagini' : 'immagine'} in questa risposta`;
   wrap.appendChild(label);
   const grid = document.createElement('div');
   grid.className = 'nyra-gallery-grid';
@@ -1851,8 +1987,8 @@ function renderSearchImages(container, images) {
   images.slice(0, 4).forEach(imgData => {
     const src  = typeof imgData === 'string' ? imgData : (imgData.url || imgData.src || '');
     const alt  = typeof imgData === 'object'  ? (imgData.alt || imgData.title || 'Immagine') : 'Immagine';
-    const link = typeof imgData === 'object'  ? (imgData.link || imgData.url || src) : src;
-    if (!src) return;
+    const link = safeUrl(typeof imgData === 'object' ? (imgData.link || imgData.url || src) : src);
+    if (!src || !link) return;
     const item = document.createElement('div');
     item.className = 'search-img-item';
     const img = document.createElement('img');
@@ -1878,16 +2014,33 @@ function renderSearchImages(container, images) {
   }
 }
 
+// Fonti citate: usate quando il worker restituisce "sources" [{title, url}]
+function renderSources(container, sources) {
+  const valid = (Array.isArray(sources) ? sources : []).filter(s => s && safeUrl(s.url)).slice(0, 6);
+  if (!valid.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'sources-wrap';
+  valid.forEach((s, i) => {
+    const a = document.createElement('a');
+    a.className = 'source-chip';
+    a.href = safeUrl(s.url); a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.innerHTML = `<span class="sc-n">${i + 1}</span><span class="sc-t">${escapeHtml(s.title || s.url)}</span>`;
+    wrap.appendChild(a);
+  });
+  container.appendChild(wrap);
+}
+
 /* ================================================================
    FIRESTORE HELPERS
 ================================================================ */
-async function saveSettingsFS() {
+async function saveSettingsFS(patch) {
   try {
     const { doc, setDoc } = window.__fs;
-    const uid = window.__uid;
-    if (!uid) return;
-    await setDoc(doc(window.__db, `nyra/${uid}/settings/prefs`), { ...sett, ts: Date.now() });
-  } catch (e) { console.warn('saveSettingsFS:', e); }
+    await setDoc(doc(window.__db, `nyra/${window.__uid}/settings/prefs`), { ...patch, ts: Date.now() }, { merge: true });
+  } catch (e) {
+    console.warn('saveSettingsFS:', e);
+    _settPatch = { ...patch, ..._settPatch }; // si ritenta alla prossima modifica
+  }
 }
 
 async function loadSettingsFS() {
@@ -1899,12 +2052,13 @@ async function loadSettingsFS() {
     if (snap.exists()) {
       const d = snap.data();
       sett = { ...sett, ...d };
+      localStorage.setItem('ns', JSON.stringify(sett));
     }
   } catch (e) { console.warn('loadSettingsFS:', e); }
 }
 
 async function saveChatFS(chat) {
-  if (!window.__uid || !chat || chat.temp) return;
+  if (!window.__uid || !chat || chat.temp || !chat.msgs.length) return;
   try {
     const { doc, setDoc } = window.__fs;
     const uid = window.__uid;
@@ -1916,7 +2070,7 @@ async function saveChatFS(chat) {
       ts: Date.now(),
       msgs: chat.msgs.map(m => ({ role: m.role, content: m.content || '' }))
     });
-  } catch (e) { console.warn('saveChatFS:', e); }
+  } catch (e) { console.warn('saveChatFS:', e); showToast('Chat non sincronizzata: controlla la connessione'); }
 }
 
 async function deleteChatFS(chatId) {
@@ -1927,20 +2081,21 @@ async function deleteChatFS(chatId) {
   } catch (e) { console.warn('deleteChatFS:', e); }
 }
 
+// Restituisce null se la lettura fallisce (diverso da "nessuna chat")
 async function loadChatsFS() {
   try {
     const { collection, getDocs, query, orderBy } = window.__fs;
-    const uid = window.__uid;
-    if (!uid) return [];
     const q = query(
-      collection(window.__db, `nyra/${uid}/chats`),
+      collection(window.__db, `nyra/${window.__uid}/chats`),
       orderBy('ts', 'desc')
     );
     const snap = await getDocs(q);
+    // offline Firestore non dà errore: risponde vuoto dalla cache locale
+    if (snap.metadata?.fromCache) return null;
     return snap.docs.map(d => ({ ...d.data() }));
   } catch (e) {
     console.warn('loadChatsFS:', e);
-    return [];
+    return null;
   }
 }
 
@@ -1955,12 +2110,14 @@ async function pruneOldChats() {
       where('ts', '<', cutoff)
     );
     const snap = await getDocs(q);
-    if (!snap.empty) {
-      snap.docs.forEach(d => deleteDoc(doc(window.__db, `nyra/${uid}/chats/${d.id}`)));
-      const oldIds = new Set(snap.docs.map(d => d.id));
-      chats = chats.filter(c => !oldIds.has(c.id));
-      if (!chats.length) newCObj();
-    }
+    if (snap.empty) return;
+    snap.docs.forEach(d => deleteDoc(doc(window.__db, `nyra/${uid}/chats/${d.id}`)));
+    const oldIds = new Set(snap.docs.map(d => d.id));
+    const current = chats[curI];
+    chats = chats.filter(c => c === current || !oldIds.has(c.id));
+    curI = chats.indexOf(current);
+    cacheChats();
+    renderList();
   } catch (e) { console.warn('pruneOldChats:', e); }
 }
 
@@ -2035,7 +2192,8 @@ async function deleteMemoryItem(id) {
     const { doc, deleteDoc } = window.__fs;
     await deleteDoc(doc(window.__db, `nyra/${window.__uid}/memory/${id}`));
     memories = memories.filter(m => m.id !== id);
-  } catch (e) { console.warn('deleteMemoryItem:', e); }
+    return true;
+  } catch (e) { console.warn('deleteMemoryItem:', e); return false; }
 }
 
 async function clearAllMemory() {
@@ -2167,8 +2325,29 @@ function triggerDownload(blob, filename) {
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast('Download avviato ✓');
+  // Safari su iOS legge il blob dopo il click: revocarlo subito annulla il download
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  showToast('Download avviato');
+}
+
+// Markdown → righe tipizzate per PDF e Word, così nel file non restano # e **
+function parseDocLines(content) {
+  const strip = s => s
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|\W)\*(\S.*?)\*(?=\W|$)/g, '$1$2')
+    .replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
+  let code = false;
+  const out = [];
+  for (const line of content.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) { code = !code; continue; }
+    if (code) { out.push({ type: 'code', text: line }); continue; }
+    const h = /^\s*(#{1,6})\s+(.*)$/.exec(line);
+    if (h) { out.push({ type: 'h', level: h[1].length, text: strip(h[2]) }); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push({ type: 'p', text: '' }); continue; }
+    const li = /^(\s*)[-*+]\s+(.*)$/.exec(line);
+    if (li) { out.push({ type: 'li', text: strip(li[2]) }); continue; }
+    out.push({ type: 'p', text: strip(line) });
+  }
+  return out;
 }
 
 async function generatePdf(fb) {
@@ -2176,16 +2355,25 @@ async function generatePdf(fb) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const marginX = 48, marginY = 56, maxWidth = 500;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
-  const lines = doc.splitTextToSize(fb.content, maxWidth);
+  // I font standard dei PDF coprono solo il latino: si normalizza la punteggiatura e si tolgono le emoji
+  const clean = s => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
+    .replace(/…/g, '...').replace(/€/g, 'EUR').replace(/\t/g, '    ').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '');
   let y = marginY;
-  const lineH = 15;
-  lines.forEach(line => {
-    if (y > 780) { doc.addPage(); y = marginY; }
-    doc.text(line, marginX, y); y += lineH;
+  parseDocLines(fb.content).forEach(l => {
+    const size = l.type === 'h' ? [20, 16, 14][l.level - 1] || 12 : l.type === 'code' ? 9.5 : 11;
+    const indent = l.type === 'li' ? 14 : 0;
+    const lineH = size * 1.4;
+    doc.setFont(l.type === 'code' ? 'courier' : 'helvetica', l.type === 'h' ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    if (l.type === 'h' && y > marginY) y += 8;
+    doc.splitTextToSize(clean(l.text), maxWidth - indent).forEach((line, i) => {
+      if (y > 780) { doc.addPage(); y = marginY; }
+      if (l.type === 'li' && i === 0) doc.text('-', marginX + 2, y);
+      doc.text(line, marginX + indent, y);
+      y += lineH;
+    });
   });
-  doc.save(ensureExt(fb.filename, 'pdf'));
-  showToast('PDF generato ✓');
+  triggerDownload(doc.output('blob'), ensureExt(fb.filename, 'pdf'));
 }
 
 async function generateDocx(fb) {
@@ -2193,9 +2381,12 @@ async function generateDocx(fb) {
   const JSZip = window.JSZip;
   const zip = new JSZip();
   const xmlEsc = s => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const paragraphs = fb.content.split(/\r?\n/).map(line =>
-    `<w:p><w:r><w:t xml:space="preserve">${xmlEsc(line)}</w:t></w:r></w:p>`
-  ).join('');
+  const paragraphs = parseDocLines(fb.content).map(l => {
+    const size = l.type === 'h' ? [36, 30, 26][l.level - 1] || 24 : 22;
+    const rpr = `<w:rPr>${l.type === 'code' ? '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/>' : ''}${l.type === 'h' ? '<w:b/>' : ''}<w:sz w:val="${size}"/></w:rPr>`;
+    const ppr = l.type === 'li' ? '<w:pPr><w:ind w:left="360" w:hanging="240"/></w:pPr>' : '';
+    return `<w:p>${ppr}<w:r>${rpr}<w:t xml:space="preserve">${xmlEsc((l.type === 'li' ? '• ' : '') + l.text)}</w:t></w:r></w:p>`;
+  }).join('');
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417"/></w:sectPr></w:body></w:document>`;
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
   const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
@@ -2204,7 +2395,6 @@ async function generateDocx(fb) {
   zip.folder('word').file('document.xml', documentXml);
   const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   triggerDownload(blob, ensureExt(fb.filename, 'docx'));
-  showToast('Documento Word generato ✓');
 }
 
 /* ================================================================
@@ -2241,7 +2431,7 @@ async function confirmSaveToAuraDocs() {
       title: payload.meta.title || 'Senza titolo',
       updatedAt: new Date()
     });
-    showToast('📄 Documento salvato in Aura Docs ✓');
+    showToast('Documento salvato in Aura Docs');
     if (btn) { btn.classList.add('saved'); btn.innerHTML = '<span class="material-icons-round">check</span>'; }
   } catch (e) {
     console.error('confirmSaveToAuraDocs:', e);
@@ -2285,6 +2475,7 @@ function renderMemPanel() {
     textDiv.appendChild(dateDiv);
     const delBtn = document.createElement('button');
     delBtn.className = 'mem-del';
+    delBtn.setAttribute('aria-label', 'Elimina ricordo');
     delBtn.innerHTML = '<span class="material-icons-round">delete_outline</span>';
     delBtn.onclick = () => delMemItem(m.id);
     item.appendChild(textDiv);
@@ -2293,9 +2484,9 @@ function renderMemPanel() {
   });
 }
 async function delMemItem(id) {
-  await deleteMemoryItem(id);
+  const ok = await deleteMemoryItem(id);
   renderMemPanel();
-  showToast('Ricordo eliminato');
+  showToast(ok ? 'Ricordo eliminato' : 'Eliminazione non riuscita');
 }
 
 /* ================================================================
@@ -2330,7 +2521,7 @@ function rebuildChatMediaLibrary() {
     fileBlocks.forEach(fb => registerChatFile(fb));
     const cleaned = cleanFileTags(cleanMemoryTags(m.content));
     let html = '';
-    try { html = marked.parse(cleaned); } catch(e) { html = ''; }
+    try { html = md(cleaned); } catch(e) { html = ''; }
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
     tmp.querySelectorAll('img.inline-extracted').forEach(img => {
@@ -2346,7 +2537,14 @@ function toggleMediaDrawer(force) {
   mediaDrawerOpen = (typeof force === 'boolean') ? force : !mediaDrawerOpen;
   document.getElementById('mediaDrawer').classList.toggle('open', mediaDrawerOpen);
   document.getElementById('mediaToggleBtn').classList.toggle('active', mediaDrawerOpen);
-  if (mediaDrawerOpen) renderMediaDrawer();
+  document.getElementById('mainCol').classList.toggle('md-open', mediaDrawerOpen);
+  if (mediaDrawerOpen) {
+    closeSB();
+    // si apre sulla scheda che ha qualcosa da mostrare
+    const c = chats[curI];
+    switchMediaTab(!c?.chatMedia?.length && c?.chatFiles?.length ? 'files' : 'media');
+  }
+  syncOverlay();
 }
 
 function switchMediaTab(tab) {
@@ -2405,59 +2603,65 @@ function renderMediaDrawer() {
 /* ================================================================
    STORAGE / CHAT PERSISTENCE
 ================================================================ */
-async function saveC() {
-  const c = chats[curI];
-  if (!c || c.temp) return;
+// Copia locale di riserva, separata per account, usata solo se Firestore non risponde
+function cacheChats() {
+  if (!window.__uid) return;
   try {
-    localStorage.setItem('nc', JSON.stringify(
-      chats.filter(ch => !ch.temp).map(ch => ({ ...ch, msgs: ch.msgs.map(m => ({ role: m.role, content: m.content || '' })) }))
+    localStorage.setItem('nc_' + window.__uid, JSON.stringify(
+      chats.filter(c => !c.temp && c.msgs.length).map(c => ({
+        id: c.id, pinned: !!c.pinned, ts: c.ts, msgs: c.msgs.map(m => ({ role: m.role, content: m.content || '' }))
+      }))
     ));
   } catch (e) {}
-  await saveChatFS(c);
+}
+async function saveC(chat = chats[curI]) {
+  // una chat eliminata mentre Nyra rispondeva non va ricreata
+  if (!chat || chat.temp || !chats.includes(chat)) return;
+  cacheChats();
+  await saveChatFS(chat);
 }
 
 async function loadC() {
-  const fsChats = await loadChatsFS();
-  if (fsChats.length) {
-    chats = fsChats;
+  const remote = await loadChatsFS();
+  if (remote) {
+    chats = remote;
+    if (remote.length) localStorage.removeItem('nc'); // vecchia copia locale, non legata all'account
   } else {
-    const ls = localStorage.getItem('nc');
-    if (ls) {
-      try { chats = JSON.parse(ls); } catch (e) { chats = []; }
-    }
+    try { chats = JSON.parse(localStorage.getItem('nc_' + window.__uid)) || []; } catch (e) { chats = []; }
+    showToast('Impossibile caricare la cronologia dal server', 4000);
   }
+  chats = chats.filter(c => c && Array.isArray(c.msgs) && c.msgs.length);
   newCObj();
-  chats.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+  ready = true;
   renderList();
   renderChat();
-  await pruneOldChats();
+  updateSendBtn();
+  if (remote) await pruneOldChats();
 }
 
+// Porta su una chat vuota del tipo richiesto, riusando quella già esistente se c'è
 function newCObj(forceTemp) {
-  if (chats.length > 0 && chats[0].msgs.length === 0 && !chats[0].pinned) {
-    curI = 0; return;
-  }
   const temp = forceTemp !== undefined ? forceTemp : !!sett.tempDefault;
-  chats.unshift({ id: (temp ? 't' : 'c') + Date.now(), msgs: [], pinned: false, regenCount: 0, temp, chatMedia: [], chatFiles: [] });
-  curI = 0;
+  chats = chats.filter(c => c.msgs.length || !!c.temp === temp);
+  let c = chats.find(x => !x.msgs.length);
+  if (!c) {
+    c = { id: (temp ? 't' : 'c') + Date.now(), msgs: [], pinned: false, regenCount: 0, temp, ts: Date.now(), chatMedia: [], chatFiles: [] };
+    chats.unshift(c);
+  }
+  curI = chats.indexOf(c);
 }
 
-function newChat() {
-  if (chats[curI] && chats[curI].msgs.length === 0 && !chats[curI].pinned) {
-    curI = 0;
-  } else {
-    newCObj();
-  }
-  renderList(); renderChat(); saveC(); closeSB();
-  document.getElementById('ui').focus();
+function newChat(temp) {
+  if (!ready) return;
+  newCObj(temp);
+  setWebSearch(!!sett.searchDefault);
+  renderList(); renderChat(); closeSB();
+  focusInput();
 }
 
 function newTempChat() {
-  chats.unshift({ id: 't' + Date.now(), msgs: [], pinned: false, regenCount: 0, temp: true, chatMedia: [], chatFiles: [] });
-  curI = 0;
-  renderList(); renderChat(); closeSB();
-  document.getElementById('ui').focus();
-  showToast('🔒 Chat temporanea avviata — non verrà salvata');
+  newChat(true);
+  if (ready) showToast('Chat temporanea: non verrà salvata');
 }
 
 /* ================================================================
@@ -2481,125 +2685,116 @@ function dayGroupLabel(ts) {
   return 'Precedenti';
 }
 
+let _listShown = false;
 function renderList() {
   const ul = document.getElementById('chatList');
   ul.innerHTML = '';
   const menuContainer = getMenuContainer();
   menuContainer.innerHTML = '';
-  const searchEl = document.getElementById('chatSearchInput');
-  const filterQ = searchEl ? normalizeMemText(searchEl.value) : '';
-  const pinned = []; const groups = {};
-  chats.forEach((c, i) => {
-    if (c.temp) return;
-    const firstUserMsg = c.msgs.find(m => m.role === 'user')?.content || '';
-    const t = c.msgs.length ? generateChatTitle(firstUserMsg) : 'Nuova Chat';
-    if (filterQ && !normalizeMemText(t).includes(filterQ)) return;
-    if (c.pinned) { pinned.push(i); return; }
-    const label = dayGroupLabel(c.ts);
-    (groups[label] = groups[label] || []).push(i);
-  });
-  let idxCounter = 0;
-  const buildLi = (i) => {
-    const c = chats[i];
+  // l'animazione d'ingresso vale solo la prima volta, non a ogni aggiornamento
+  ul.classList.toggle('anim', !_listShown && chats.length > 0);
+  if (chats.length) _listShown = true;
+
+  const filterQ = normalizeMemText(document.getElementById('chatSearchInput').value);
+  const titleOf = c => generateChatTitle(c.msgs.find(m => m.role === 'user')?.content || '');
+  const visible = chats
+    .filter(c => !c.temp && c.msgs.length)
+    .filter(c => !filterQ || c.msgs.some(m => normalizeMemText(m.content).includes(filterQ)))
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+  if (!visible.length) {
+    const empty = document.createElement('li');
+    empty.className = 'cl-empty';
+    empty.textContent = !ready ? 'Caricamento…' : filterQ ? 'Nessuna chat trovata' : 'Le tue conversazioni compariranno qui';
+    ul.appendChild(empty);
+    return;
+  }
+
+  let idx = 0;
+  const addLabel = (text) => {
+    const lbl = document.createElement('li');
+    lbl.className = 'cl-day'; lbl.textContent = text;
+    ul.appendChild(lbl);
+  };
+  const addItem = (c) => {
     const li = document.createElement('li');
-    li.style.setProperty('--idx', idxCounter++);
-    if (i === curI) li.classList.add('cur');
-    const firstUserMsg = c.msgs.find(m => m.role === 'user')?.content || '';
-    const t = c.msgs.length ? generateChatTitle(firstUserMsg) : 'Nuova Chat';
-    const icon = document.createElement('span');
-    icon.className = 'material-icons-round';
-    icon.style.cssText = 'font-size:17px;opacity:.55;flex-shrink:0';
-    icon.textContent = c.pinned ? 'push_pin' : 'chat_bubble_outline';
-    const ct = document.createElement('span');
-    ct.className = 'ct'; ct.textContent = t;
-    const cia = document.createElement('div'); cia.className = 'cia';
-    const moreBtn = document.createElement('button');
-    moreBtn.className = 'cib-more';
-    moreBtn.innerHTML = '<span class="material-icons-round">more_vert</span>';
-    moreBtn.onclick = (e) => togChatMenu(c.id, e, moreBtn);
+    li.className = 'cl-item' + (c === chats[curI] ? ' cur' : '');
+    li.style.setProperty('--idx', Math.min(idx++, 12));
+    li.tabIndex = 0;
+    li.innerHTML = `<span class="material-icons-round cl-ico">${c.pinned ? 'push_pin' : 'chat_bubble_outline'}</span>
+      <span class="ct"></span>
+      <div class="cia"><button class="cib-more" title="Opzioni chat" aria-label="Opzioni chat"><span class="material-icons-round">more_vert</span></button></div>`;
+    li.querySelector('.ct').textContent = titleOf(c);
+
     const menu = document.createElement('div');
     menu.className = 'chat-opts-menu';
-    menu.id = 'com-' + c.id;
     menu.innerHTML = `
-      <button class="com-item" onclick="event.stopPropagation();exportChatById('${c.id}')">
-        <span class="material-icons-round">download</span>Esporta
-      </button>
-      <button class="com-item" onclick="event.stopPropagation();pinCById('${c.id}')">
-        <span class="material-icons-round">push_pin</span>${c.pinned ? 'Rimuovi pin' : 'Fissa'}
-      </button>
-      <button class="com-item danger" onclick="event.stopPropagation();delCById('${c.id}')">
-        <span class="material-icons-round">delete_outline</span>Elimina
-      </button>`;
-    cia.appendChild(moreBtn); menuContainer.appendChild(menu);
-    li.appendChild(icon); li.appendChild(ct); li.appendChild(cia);
-    li.onclick = (e) => {
-      if (e.target.closest('.cia')) return;
-      curI = i; renderList(); renderChat(); closeSB();
-    };
+      <button class="com-item"><span class="material-icons-round">download</span>Esporta</button>
+      <button class="com-item"><span class="material-icons-round">push_pin</span>${c.pinned ? 'Rimuovi pin' : 'Fissa'}</button>
+      <button class="com-item danger"><span class="material-icons-round">delete_outline</span>Elimina</button>`;
+    const [exp, pin, del] = menu.querySelectorAll('button');
+    exp.onclick = () => { closeChatMenus(); exportChatIdx(chats.indexOf(c)); };
+    pin.onclick = () => pinCById(c.id);
+    del.onclick = () => delCById(c.id);
+    menuContainer.appendChild(menu);
+
+    const more = li.querySelector('.cib-more');
+    more.onclick = (e) => togChatMenu(menu, e, more);
+    const open = () => { curI = chats.indexOf(c); renderList(); renderChat(); closeSB(); };
+    li.onclick = (e) => { if (!e.target.closest('.cia')) open(); };
+    li.onkeydown = (e) => { if (e.key === 'Enter' && e.target === li) open(); };
     ul.appendChild(li);
   };
-  if (pinned.length) {
-    const lbl = document.createElement('div'); lbl.className = 'cl-day'; lbl.textContent = '📌 Fissate';
-    ul.appendChild(lbl); pinned.forEach(buildLi);
-  }
-  ['Oggi','Ieri','Ultimi 7 giorni','Ultimi 30 giorni','Precedenti'].forEach(label => {
-    if (groups[label] && groups[label].length) {
-      const lbl = document.createElement('div'); lbl.className = 'cl-day'; lbl.textContent = label;
-      ul.appendChild(lbl); groups[label].forEach(buildLi);
-    }
+
+  const pinned = visible.filter(c => c.pinned);
+  if (pinned.length) { addLabel('Fissate'); pinned.forEach(addItem); }
+  let last = null;
+  visible.filter(c => !c.pinned).forEach(c => {
+    const label = dayGroupLabel(c.ts);
+    if (label !== last) { addLabel(label); last = label; }
+    addItem(c);
   });
 }
 
-function togChatMenu(chatId, e, btn) {
-  e.stopPropagation();
-  document.querySelectorAll('.chat-opts-menu.open').forEach(m => { if (m.id !== 'com-' + chatId) m.classList.remove('open'); });
-  const menu = document.getElementById('com-' + chatId);
-  if (!menu) return;
-  const isOpen = menu.classList.contains('open');
-  if (!isOpen) {
-    const rect = btn.getBoundingClientRect();
-    menu.style.top  = (rect.bottom + 4) + 'px';
-    menu.style.right = (window.innerWidth - rect.right) + 'px';
-    menu.style.left = 'auto';
-  }
-  menu.classList.toggle('open');
-}
-
-function exportChatById(id) {
-  const idx = chats.findIndex(c => c.id === id);
-  if (idx >= 0) exportChatIdx(idx);
+function closeChatMenus() {
   document.querySelectorAll('.chat-opts-menu.open').forEach(m => m.classList.remove('open'));
 }
+function togChatMenu(menu, e, btn) {
+  e.stopPropagation();
+  const wasOpen = menu.classList.contains('open');
+  closeChatMenus();
+  if (wasOpen) return;
+  menu.classList.add('open');
+  const rect = btn.getBoundingClientRect();
+  // se sotto non c'è spazio si apre verso l'alto
+  const below = rect.bottom + 4 + menu.offsetHeight <= window.innerHeight - 8;
+  menu.style.top = (below ? rect.bottom + 4 : Math.max(8, rect.top - 4 - menu.offsetHeight)) + 'px';
+  menu.style.right = Math.max(8, window.innerWidth - rect.right) + 'px';
+}
+
 
 async function pinCById(id) {
-  const i = chats.findIndex(c => c.id === id);
-  if (i < 0) return;
-  document.querySelectorAll('.chat-opts-menu.open').forEach(m => m.classList.remove('open'));
-  const pinnedCount = chats.filter(c => c.pinned).length;
-  if (!chats[i].pinned && pinnedCount >= 3) { showToast('Massimo 3 chat fissate'); return; }
-  chats[i].pinned = !chats[i].pinned;
-  const c = chats.splice(i, 1)[0];
-  if (c.pinned) chats.unshift(c);
-  else {
-    const lastPinned = chats.reduce((acc, ch, idx) => ch.pinned ? idx : acc, -1);
-    chats.splice(lastPinned + 1, 0, c);
-  }
-  curI = chats.indexOf(c);
-  await saveC(); renderList();
+  closeChatMenus();
+  const c = chats.find(x => x.id === id);
+  if (!c) return;
+  if (!c.pinned && chats.filter(x => x.pinned).length >= 3) { showToast('Massimo 3 chat fissate'); return; }
+  c.pinned = !c.pinned;
+  renderList();
+  await saveC(c);
 }
 
 async function delCById(id) {
-  document.querySelectorAll('.chat-opts-menu.open').forEach(m => m.classList.remove('open'));
-  if (!confirm('Eliminare questa conversazione?')) return;
-  const i = chats.findIndex(c => c.id === id);
-  if (i < 0) return;
-  const menu = document.getElementById('com-' + id);
-  if (menu) menu.remove();
-  chats.splice(i, 1);
+  closeChatMenus();
+  const c = chats.find(x => x.id === id);
+  if (!c || !confirm('Eliminare questa conversazione?')) return;
+  if (live && live.chat === c) doStop(true);
+  const current = chats[curI];
+  chats = chats.filter(x => x !== c);
+  if (c === current) { newCObj(); renderChat(); }
+  else curI = chats.indexOf(current);
+  cacheChats();
+  renderList();
   await deleteChatFS(id);
-  if (!chats.length) newCObj();
-  else if (curI >= chats.length) curI = chats.length - 1;
-  renderList(); renderChat();
 }
 
 /* ================================================================
@@ -2622,20 +2817,20 @@ function exportChatIdx(i) {
 /* ================================================================
    RENDER CHAT
 ================================================================ */
-function renderChat() {
-  const inner = document.getElementById('chatInner');
-  inner.innerHTML = '';
-  let we = document.getElementById('welcomeWrap');
-  const nome = window.__userName || 'Utente';
+function renderWelcome() {
+  const we = document.getElementById('welcomeWrap');
   const c = chats[curI];
-  const isTemp = !!(c && c.temp);
-
-  if (isTemp) {
+  const nome = window.__userName || 'Utente';
+  if (!ready) {
+    we.innerHTML = `<div class="w-icon">${welcomeStarSVG()}</div><p>Sto caricando le tue chat…</p>`;
+    return;
+  }
+  if (c && c.temp) {
     we.innerHTML = `
       <div class="w-icon">${welcomeStarSVG()}</div>
-      <h1>Chat Temporanea</h1>
+      <h1>Chat temporanea</h1>
       <p>Questa conversazione <strong>non verrà salvata</strong> né comparirà nella cronologia.<br>
-      <span style="color:var(--red);font-size:.82rem">Attenzione: questa modalità NON equivale a E2EE.</span></p>`;
+      <span class="w-note">Non equivale alla crittografia end-to-end (E2EE).</span></p>`;
     const exitBtn = document.createElement('button');
     exitBtn.className = 'temp-exit-btn';
     exitBtn.innerHTML = '<span class="material-icons-round">exit_to_app</span>Esci dalla chat temporanea';
@@ -2647,7 +2842,6 @@ function renderChat() {
       <h1>Ciao, ${escapeHtml(nome)}!</h1>
       <p>Come posso aiutarti?</p>`;
   }
-
   if (sett.suggest !== false) {
     const chipsWrap = document.createElement('div');
     chipsWrap.className = 'w-suggestions';
@@ -2655,18 +2849,36 @@ function renderChat() {
       const chip = document.createElement('button');
       chip.className = 'w-chip';
       chip.textContent = s;
-      chip.onclick = () => { document.getElementById('ui').value = s; onInp(document.getElementById('ui')); document.getElementById('ui').focus(); };
+      chip.onclick = () => { const ui = document.getElementById('ui'); ui.value = s; onInp(ui); ui.focus(); };
       chipsWrap.appendChild(chip);
     });
     we.appendChild(chipsWrap);
   }
+}
 
+function updateHeader() {
+  const c = chats[curI];
+  const has = !!(c && c.msgs.length);
+  document.getElementById('hdrName').textContent = has
+    ? generateChatTitle(c.msgs.find(m => m.role === 'user')?.content || '')
+    : (c && c.temp ? 'Chat temporanea' : 'Nyra');
+  document.getElementById('mainCol').classList.toggle('chatting', has);
+  document.getElementById('welcomeWrap').style.display = has ? 'none' : 'flex';
+}
+
+function renderChat() {
+  const inner = document.getElementById('chatInner');
+  inner.innerHTML = '';
+  const c = chats[curI];
+  if (editing && editing.chat !== c) cancelEdit();
+  const isLive = !!(live && live.chat === c);
+
+  renderWelcome();
   if (c && c.msgs.length) {
-    we.style.display = 'none';
-    if (isTemp) {
+    if (c.temp) {
       const note = document.createElement('div');
       note.className = 'temp-notice';
-      note.innerHTML = '<span class="material-icons-round">visibility_off</span>Chat temporanea attiva — questi messaggi non verranno salvati (non è E2EE)';
+      note.innerHTML = '<span><span class="material-icons-round">visibility_off</span>Chat temporanea: i messaggi non vengono salvati</span>';
       const inlineExit = document.createElement('button');
       inlineExit.className = 'temp-notice-exit-btn';
       inlineExit.innerHTML = '<span class="material-icons-round">exit_to_app</span>Esci';
@@ -2674,26 +2886,21 @@ function renderChat() {
       note.appendChild(inlineExit);
       inner.appendChild(note);
     }
-    let lastUserIdx = -1;
-    for (let i = c.msgs.length - 1; i >= 0; i--) {
-      if (c.msgs[i].role === 'user') { lastUserIdx = i; break; }
-    }
+    const lastUserIdx = c.msgs.findLastIndex(m => m.role === 'user');
     c.msgs.forEach((m, idx) => {
-      const role = m.role === 'assistant' ? 'nyra' : 'user';
-      addMsg(role, m.content, false, m.images || null, idx === lastUserIdx, inner);
+      if (m.role === 'assistant') addNyraMsg(m.content);
+      else addUserMsg(m, idx === lastUserIdx && !isLive, false);
     });
-  } else {
-    we.style.display = 'flex';
+    // la risposta in corso sopravvive al cambio chat: si riattacca la stessa riga
+    if (isLive && live.row) inner.appendChild(live.row);
+    else if (!isLive && c.msgs[c.msgs.length - 1].role === 'user') addRetryRow(c.lastError);
   }
 
   document.getElementById('chipModelName').textContent = sett.modelName || 'Modello';
-
-  const firstUserContent = c?.msgs?.find(m => m.role === 'user')?.content || '';
-  const hname = (c && c.msgs.length)
-    ? generateChatTitle(firstUserContent)
-    : (isTemp ? '🔒 Chat Temporanea' : 'Nyra');
-  document.getElementById('hdrName').textContent = hname;
-  scrollB(true);
+  updateHeader();
+  userScrolling = false;
+  if (c && c.msgs.length) scrollB(true);
+  else document.getElementById('chat').scrollTop = 0; // la home si legge dall'alto
 
   // ricostruisce la libreria file/media per il drawer ad ogni cambio chat
   rebuildChatMediaLibrary();
@@ -2706,67 +2913,77 @@ function renderChat() {
    estrae e ri-renderizza la galleria immagini raggruppata anche qui,
    così il comportamento è coerente sia in live streaming che al reload.
 ================================================================ */
-function addMsg(role, content, animate = true, images = null, isLastUser = false, targetEl = null) {
-  const inner = targetEl || document.getElementById('chatInner');
-  const we = document.getElementById('welcomeWrap');
-  if (we && content) we.style.display = 'none';
+const isAttachLabel = s => s === '[Allegato]' || s === '[Allegato Multimediale]';
 
-  const isThinkingHTML = typeof content === 'string' && content.includes('class="thinking');
-  const isStatusHTML   = typeof content === 'string' && content.includes('class="status-line');
-
+function addUserMsg(m, isLast, animate) {
   const row = document.createElement('div');
-  row.className = 'msg-row ' + (role === 'user' ? 'user' : 'nyra');
-
-  if (role === 'nyra' && !isThinkingHTML && !isStatusHTML) {
-    const starRow = document.createElement('div');
-    starRow.className = 'nyra-star-row';
-    starRow.innerHTML = gemStarSVG(20);
-    row.appendChild(starRow);
-  }
-
+  row.className = 'msg-row user';
   const bub = document.createElement('div');
-  bub.className = (role === 'user' ? 'bubble-user' : 'bubble-nyra') + (animate ? ' bubble-pop' : '');
-
-  if (role === 'user') {
-    if (images && images.length) {
-      images.forEach(src => {
-        const img = document.createElement('img');
-        img.className = 'user-img-preview';
-        img.alt = 'Immagine allegata';
-        img.loading = 'lazy';
-        img.onload  = () => img.classList.add('loaded');
-        img.onerror = () => img.remove();
-        img.src = src;
-        bub.appendChild(img);
-      });
-    }
-    if (content && content !== '[Allegato]') {
-      const p = document.createElement('p');
-      p.style.margin = '0'; p.textContent = content;
-      bub.appendChild(p);
-    }
-  } else if (isThinkingHTML || isStatusHTML) {
-    bub.innerHTML = content;
-  } else {
-    if (content) {
-      const fileBlocks = extractFileBlocks(content);
-      const cleaned = cleanFileTags(content);
-      try { bub.innerHTML = marked.parse(cleaned); } catch (e) { bub.textContent = cleaned; }
-      // estrae le immagini inline e le raggruppa in galleria a fine risposta
-      const gallery = extractAndRenderInlineGallery(bub);
-      if (gallery.length) renderNyraGallery(bub, gallery);
-      if (fileBlocks.length) renderFileCards(bub, fileBlocks);
-    }
+  bub.className = 'bubble-user' + (animate ? ' bubble-pop' : '');
+  (m.images || []).forEach(src => {
+    const img = document.createElement('img');
+    img.className = 'user-img-preview';
+    img.alt = 'Immagine allegata';
+    img.onload  = () => { img.classList.add('loaded'); scrollB(); };
+    img.onerror = () => img.remove();
+    img.src = src;
+    bub.appendChild(img);
+  });
+  const docs = (m._src || []).filter(f => !f.type.startsWith('image/')).map(f => f.name);
+  if (!docs.length && isAttachLabel(m.content) && !(m.images || []).length) docs.push('Allegato');
+  docs.forEach(name => {
+    const d = document.createElement('div');
+    d.className = 'user-file';
+    d.innerHTML = '<span class="material-icons-round">attach_file</span><span></span>';
+    d.lastChild.textContent = name;
+    bub.appendChild(d);
+  });
+  if (m.content && !isAttachLabel(m.content)) {
+    const p = document.createElement('p');
+    p.textContent = m.content;
+    bub.appendChild(p);
   }
-
   row.appendChild(bub);
-  inner.appendChild(row);
+  document.getElementById('chatInner').appendChild(row);
+  if (isLast) addUserActs(row);
+}
 
-  if (role === 'user' && isLastUser) addUserActs(row);
-  if (role === 'nyra' && !isThinkingHTML && !isStatusHTML && content) addNyraActs(row, bub);
+function makeNyraRow() {
+  const row = document.createElement('div');
+  row.className = 'msg-row nyra';
+  row.innerHTML = `<div class="nyra-star-row">${gemStarSVG(24)}</div>`;
+  const bub = document.createElement('div');
+  bub.className = 'bubble-nyra';
+  row.appendChild(bub);
+  return { row, bub };
+}
 
-  if (animate) scrollB();
-  return bub;
+// Riempie la bolla con la risposta definitiva: testo, galleria, file, azioni
+function fillNyraBubble(row, bub, content) {
+  const text = cleanMemoryTags(content || '');
+  const fileBlocks = extractFileBlocks(text);
+  const shown = cleanFileTags(text);
+  bub.innerHTML = md(shown);
+  const gallery = extractAndRenderInlineGallery(bub);
+  if (gallery.length) renderNyraGallery(bub, gallery);
+  if (fileBlocks.length) renderFileCards(bub, fileBlocks);
+  addNyraActs(row, bub, shown);
+}
+
+function addNyraMsg(content) {
+  const { row, bub } = makeNyraRow();
+  document.getElementById('chatInner').appendChild(row);
+  fillNyraBubble(row, bub, content);
+}
+
+// Messaggio rimasto senza risposta (errore, stop, connessione caduta)
+function addRetryRow(errText) {
+  const { row, bub } = makeNyraRow();
+  bub.innerHTML = `<div class="msg-error"><span class="material-icons-round">error_outline</span><span></span></div>
+    <button class="retry-btn"><span class="material-icons-round">refresh</span>Riprova</button>`;
+  bub.querySelector('.msg-error').lastChild.textContent = errText || 'Nessuna risposta per questo messaggio.';
+  bub.querySelector('.retry-btn').onclick = () => regenerateLastResponse();
+  document.getElementById('chatInner').appendChild(row);
 }
 
 /* ================================================================
@@ -2811,14 +3028,6 @@ async function readNyraStream(res, onDelta) {
 
 // ─── Rivelazione fluida dello streaming ───────────────────────────────────────
 // Stile della dissolvenza di ogni parola nuova (iniettato una volta sola)
-function ensureFadeStyle() {
-  if (document.getElementById('nw-fade-style')) return;
-  const st = document.createElement('style');
-  st.id = 'nw-fade-style';
-  st.textContent = '@keyframes nwFade{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:blur(0)}}'
-    + '.nw-in{display:inline;animation:nwFade .5s ease-out both}';
-  document.head.appendChild(st);
-}
 
 // Ultima posizione "sicura": non si rivela una parola ancora incompleta nel buffer
 function lastWordBoundary(text) {
@@ -2847,84 +3056,44 @@ function hideIncompleteTags(s) {
 
 // Ri-renderizza il markdown; solo le parole nuove (indice >= state.revealed) ricevono la dissolvenza.
 // Le parole già viste vengono ricreate senza animazione, quindi non lampeggiano.
-function renderFadeWords(bub, md, state) {
-  if (!bub) return;
-  try { bub.innerHTML = marked.parse(md || ''); } catch (e) { bub.textContent = md || ''; return; }
-
-  const walker = document.createTreeWalker(bub, NodeFilter.SHOW_TEXT, null, false);
+// Ri-renderizza il markdown; solo le parole nuove (indice >= state.revealed) ricevono la dissolvenza.
+// Le parole già viste e già ferme restano testo semplice: meno nodi, meno lavoro sui telefoni.
+function renderFadeWords(bub, text, state) {
+  bub.innerHTML = md(text);
+  const walker = document.createTreeWalker(bub, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
 
-  // Ogni render ricrea i nodi: per non perdere l'animazione in corso si riprende
-  // dal punto giusto con animation-delay negativo (il tempo già trascorso dalla comparsa).
   const FADE_MS = 500;                 // deve coincidere con la durata di .nw-in
   const now = performance.now();
   let idx = 0;
   for (const node of nodes) {
     const parts = node.textContent.split(/(\s+)/);
     const frag = document.createDocumentFragment();
+    let animated = false;
     for (const p of parts) {
       if (!p) continue;
-      if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); continue; }
-      const span = document.createElement('span');
-      span.textContent = p;
-      if (idx >= state.revealed) {
-        state.t[idx] = now;
+      if (/^\s+$/.test(p)) { frag.append(p); continue; }
+      const isNew = idx >= state.revealed;
+      if (isNew) state.t[idx] = now;
+      const elapsed = now - state.t[idx];
+      if (elapsed < FADE_MS) {
+        // ogni render ricrea i nodi: il ritardo negativo riprende l'animazione dal punto giusto
+        const span = document.createElement('span');
         span.className = 'nw-in';
-      } else {
-        const elapsed = now - state.t[idx];
-        if (elapsed < FADE_MS) {
-          span.className = 'nw-in';
-          span.style.animationDelay = `-${Math.round(elapsed)}ms`;
-        }
-      }
-      frag.appendChild(span);
+        span.textContent = p;
+        if (!isNew) span.style.animationDelay = `-${Math.round(elapsed)}ms`;
+        frag.append(span);
+        animated = true;
+      } else frag.append(p);
       idx++;
     }
-    node.parentNode.replaceChild(frag, node);
+    if (animated) node.replaceWith(frag);
   }
   state.revealed = Math.max(state.revealed, idx);
 }
 
-function updateBubbleStream(bub, text) {
-  if (!bub) return;
-  try { bub.innerHTML = marked.parse(text || ''); } catch (e) { bub.textContent = text || ''; }
-  scrollB();
-}
 
-async function fadeInWords(el, html) {
-  el.innerHTML = marked.parse(html);
-  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
-  const nodes = [];
-  let n;
-  while ((n = walk.nextNode())) nodes.push(n);
-  const words = [];
-  nodes.forEach(tn => {
-    const par = tn.parentNode;
-    // non animare parola-per-parola dentro tag <img> o testo nascosto galleria
-    if (par && par.closest && par.closest('img.inline-extracted')) return;
-    const frg = document.createDocumentFragment();
-    tn.textContent.split(/(\s+)/).forEach(t => {
-      if (!t.trim()) { frg.appendChild(document.createTextNode(t)); }
-      else {
-        const s = document.createElement('span');
-        s.className = 'fw'; s.textContent = t;
-        frg.appendChild(s); words.push(s);
-      }
-    });
-    par.replaceChild(frg, tn);
-  });
-  const BASE = 22;
-  words.forEach((w, i) => { w.style.animationDelay = `${i * BASE}ms`; });
-  const totalMs = words.length * BASE + 200;
-  let elapsed = 0;
-  while (elapsed < totalMs) {
-    if (stopFlag) break;
-    await new Promise(r => setTimeout(r, 80));
-    elapsed += 80;
-    scrollB();
-  }
-}
 
 /* ================================================================
    USER ACTIONS
@@ -2940,48 +3109,59 @@ function addUserActs(row) {
   acts.appendChild(editBtn); row.appendChild(acts);
 }
 
+// La modifica non tocca la chat finché non si invia: si può sempre annullare
+let editing = null; // { chat, msg }
+function setEditing(v) {
+  editing = v;
+  document.getElementById('editBar').classList.toggle('on', !!v);
+}
 function editLastUserMsg() {
-  if (busy) return;
-  const c = chats[curI];
-  if (!c || !c.msgs.length) return;
-  while (c.msgs.length > 0 && c.msgs[c.msgs.length - 1].role === 'assistant') c.msgs.pop();
-  const lastUser = c.msgs.pop();
+  if (busy) { showToast('Attendi la fine della risposta'); return; }
+  const chat = chats[curI];
+  const msg = chat?.msgs.findLast(m => m.role === 'user');
+  if (!msg) return;
+  setEditing({ chat, msg });
   const ui = document.getElementById('ui');
-  ui.value = (lastUser && lastUser.content && lastUser.content !== '[Allegato]') ? lastUser.content : '';
-  onInp(ui); ui.focus(); renderChat();
+  ui.value = isAttachLabel(msg.content) ? '' : msg.content;
+  files = [...(msg._src || [])];
+  renderFP(); onInp(ui); ui.focus();
+}
+function cancelEdit() {
+  if (!editing) return;
+  setEditing(null);
+  const ui = document.getElementById('ui');
+  ui.value = ''; files = [];
+  renderFP(); onInp(ui);
 }
 
 /* ================================================================
    NYRA ACTIONS
 ================================================================ */
-function addNyraActs(row, bub) {
+function addNyraActs(row, bub, sourceText) {
+  row.querySelector('.msg-acts')?.remove();
   const acts = document.createElement('div');
   acts.className = 'msg-acts';
-
-  const rg = document.createElement('button');
-  rg.className = 'act'; rg.title = 'Rigenera';
-  rg.innerHTML = '<span class="material-icons-round">refresh</span>';
-  rg.style.animationDelay = '0.05s';
-  rg.onclick = () => regenerateLastResponse();
-
-  const cp = document.createElement('button');
-  cp.className = 'act'; cp.title = 'Copia';
-  cp.innerHTML = '<span class="material-icons-round">content_copy</span>';
-  cp.style.animationDelay = '0.1s';
-  cp.onclick = () => {
-    navigator.clipboard.writeText(bub.innerText || '').then(() => {
-      cp.innerHTML = '<span class="material-icons-round">check</span>';
-      cp.style.color = 'var(--green)';
-      setTimeout(() => { cp.innerHTML = '<span class="material-icons-round">content_copy</span>'; cp.style.color = ''; }, 2000);
-    }).catch(() => showToast('Copia non riuscita'));
+  const mk = (title, icon, cls = '') => {
+    const b = document.createElement('button');
+    b.className = 'act ' + cls; b.title = title; b.setAttribute('aria-label', title);
+    b.innerHTML = `<span class="material-icons-round">${icon}</span>`;
+    acts.appendChild(b);
+    return b;
   };
 
-  const rp = document.createElement('button');
-  rp.className = 'act'; rp.title = 'Segnala risposta';
-  rp.innerHTML = '<span class="material-icons-round">flag</span>';
-  rp.style.animationDelay = '0.15s';
+  const cp = mk('Copia', 'content_copy');
+  cp.onclick = () => copyText(sourceText || bub.innerText || '').then(() => {
+    cp.firstChild.textContent = 'check'; cp.style.color = 'var(--green)';
+    setTimeout(() => { cp.firstChild.textContent = 'content_copy'; cp.style.color = ''; }, 2000);
+  }).catch(() => showToast('Copia non riuscita'));
+
+  // visibile via CSS solo sull'ultima risposta, l'unica che si può rigenerare
+  mk('Rigenera', 'refresh', 'act-regen').onclick = () => regenerateLastResponse();
+
+  const rp = mk('Segnala risposta', 'flag');
   rp.onclick = async () => {
-    const txt = bub.innerText || '';
+    if (!confirm('Inviare la segnalazione? Aura riceverà questa risposta e l\'intera conversazione per analizzarle.')) return;
+    const txt = sourceText || bub.innerText || '';
     rp.disabled = true;
     const c = chats[curI];
     const msgIndex = c ? c.msgs.findLastIndex(m => m.role === 'assistant' && (m.content || '').includes(txt.slice(0, 60))) : -1;
@@ -2999,66 +3179,141 @@ function addNyraActs(row, bub) {
     try {
       await fetch('https://script.google.com/macros/s/AKfycbyNVCc_4noq7OEY-M-6luQcKi9nfwzFocWqV2_OmQTGXkmGSdepa2PhPbqtEkm-5z5ebA/exec',
         { method: 'POST', body: fd, mode: 'no-cors' });
-      rp.innerHTML = '<span class="material-icons-round">check</span>';
+      rp.firstChild.textContent = 'check';
       showToast('Risposta segnalata');
     } catch (e) {
-      rp.innerHTML = '<span class="material-icons-round">flag</span>';
       rp.disabled = false; showToast('Errore nella segnalazione');
     }
   };
-
-  acts.appendChild(rg); acts.appendChild(cp); acts.appendChild(rp);
   row.appendChild(acts);
 }
 
 /* ================================================================
    RIGENERA RISPOSTA
 ================================================================ */
+// Rigenera l'ultima risposta, oppure riprova se l'ultimo messaggio non ne ha una
 function regenerateLastResponse() {
-  if (busy) return;
+  if (busy) { showToast('Attendi la fine della risposta'); return; }
   const c = chats[curI];
-  if (!c || c.msgs.length < 2) return;
-  c.regenCount = (c.regenCount || 0);
-  if (c.regenCount >= 10) { showToast('Limite di 10 rigenerazioni raggiunto'); return; }
-  if (c.msgs[c.msgs.length - 1].role === 'assistant') c.msgs.pop();
-  const lastUser = c.msgs[c.msgs.length - 1];
-  const ui = document.getElementById('ui');
-  ui.value = (lastUser && lastUser.content && lastUser.content !== '[Allegato]') ? lastUser.content : '';
-  c.msgs.pop(); c.regenCount++;
-  renderChat(); send();
+  if (!c || !c.msgs.length) return;
+  const hasReply = c.msgs[c.msgs.length - 1].role === 'assistant';
+  const userMsg = c.msgs[c.msgs.length - (hasReply ? 2 : 1)];
+  if (!userMsg || userMsg.role !== 'user') return;
+  if (isAttachLabel(userMsg.content) && !userMsg._src?.length) {
+    showToast('L\'allegato non è più disponibile: invialo di nuovo'); return;
+  }
+  if (hasReply) {
+    if ((c.regenCount || 0) >= 10) { showToast('Limite di 10 rigenerazioni raggiunto'); return; }
+    c.regenCount = (c.regenCount || 0) + 1;
+  }
+  const previous = hasReply ? c.msgs.pop() : null;
+  send({ userMsg, previous });
 }
 
 /* ================================================================
    FILE PREVIEWS
 ================================================================ */
+const _thumbs = new WeakMap(); // File → anteprima, per non rileggere il file a ogni render
 function renderFP() {
   const pc = document.getElementById('fps');
   pc.innerHTML = '';
-  if (files.length) {
-    pc.classList.add('on');
-    files.forEach((f, i) => {
-      const d = document.createElement('div'); d.className = 'fp';
-      const rm = document.createElement('button'); rm.className = 'rx'; rm.textContent = '×';
-      rm.onclick = ((idx) => () => { files.splice(idx, 1); renderFP(); updateSendBtn(); })(i);
-      d.appendChild(rm);
-      if (f.type.startsWith('image/')) {
-        const img = document.createElement('img'); img.alt = f.name;
-        img.onerror = () => { img.replaceWith(Object.assign(document.createElement('div'), { className:'fib', innerHTML:'<span class="material-icons-round">broken_image</span>' })); };
-        const reader = new FileReader();
-        reader.onload = e => { img.src = e.target.result; };
-        reader.readAsDataURL(f);
-        d.appendChild(img);
-      } else {
-        const b = document.createElement('div'); b.className = 'fib';
-        b.innerHTML = '<span class="material-icons-round">description</span>';
-        d.appendChild(b);
-      }
-      const fn = document.createElement('span'); fn.className = 'fn'; fn.textContent = f.name;
-      d.appendChild(fn); pc.appendChild(d);
-    });
+  pc.classList.toggle('on', files.length > 0);
+  files.forEach((f) => {
+    const d = document.createElement('div'); d.className = 'fp';
+    const rm = document.createElement('button'); rm.className = 'rx';
+    rm.setAttribute('aria-label', 'Rimuovi ' + f.name);
+    rm.innerHTML = '<span class="material-icons-round">close</span>';
+    rm.onclick = () => { files = files.filter(x => x !== f); renderFP(); updateSendBtn(); };
+    const fib = (icon) => {
+      const b = document.createElement('div'); b.className = 'fib';
+      b.innerHTML = `<span class="material-icons-round">${icon}</span>`;
+      return b;
+    };
+    if (f.type.startsWith('image/')) {
+      const img = document.createElement('img'); img.alt = f.name;
+      img.onerror = () => img.replaceWith(fib('image'));
+      if (!_thumbs.has(f)) _thumbs.set(f, URL.createObjectURL(f));
+      img.src = _thumbs.get(f);
+      d.appendChild(img);
+    } else d.appendChild(fib(f.type === 'application/pdf' ? 'picture_as_pdf' : 'description'));
+    const fn = document.createElement('span'); fn.className = 'fn'; fn.textContent = f.name;
+    d.append(rm, fn); pc.appendChild(d);
+  });
+}
+
+/* ================================================================
+   PREPARAZIONE ALLEGATI — il worker accetta testo leggibile e
+   immagini in data URL; i PDF vanno convertiti in testo qui
+================================================================ */
+const MAX_FILES = 5, MAX_TEXT = 120000, MAX_IMG_SIDE = 1600;
+const isTextFile = f => f.type.startsWith('text/') || /\.(txt|csv|md|json)$/i.test(f.name);
+const isPdfFile  = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+function addFiles(list) {
+  const ok = Array.from(list).filter(f => f.type.startsWith('image/') || isTextFile(f) || isPdfFile(f));
+  if (ok.length < list.length) showToast('Formato non supportato: usa immagini, PDF o file di testo', 3500);
+  const room = MAX_FILES - files.length;
+  if (ok.length > room) showToast(`Massimo ${MAX_FILES} file per messaggio`);
+  const added = ok.slice(0, Math.max(0, room));
+  files = [...files, ...added];
+  renderFP(); updateSendBtn();
+  return added.length;
+}
+
+function readDataUrl(f) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(new Error(`Impossibile leggere ${f.name}`));
+    r.readAsDataURL(f);
+  });
+}
+
+// Le foto dei telefoni pesano diversi MB: si riducono prima dell'invio
+async function prepareImage(f) {
+  if (f.type === 'image/gif') return readDataUrl(f);
+  let bmp;
+  try { bmp = await createImageBitmap(f); } catch (e) { return readDataUrl(f); }
+  const scale = Math.min(1, MAX_IMG_SIDE / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && f.size < 1500000) { bmp.close(); return readDataUrl(f); }
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close();
+  return cv.toDataURL('image/jpeg', 0.86);
+}
+
+async function extractPdfText(f) {
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+  const pdfjs = await import(base + 'pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+  const task = pdfjs.getDocument({ data: await f.arrayBuffer(), isEvalSupported: false });
+  try {
+    const pdf = await task.promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages && text.length < MAX_TEXT; i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      text += tc.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('') + '\n\n';
+    }
+    return text.trim();
+  } finally { task.destroy(); }
+}
+
+async function prepareFile(f) {
+  if (f.type.startsWith('image/')) return { name: f.name, type: f.type, content: await prepareImage(f) };
+  let text;
+  if (isPdfFile(f)) {
+    try { text = await extractPdfText(f); }
+    catch (e) { console.error('extractPdfText:', e); throw new Error(`Impossibile leggere il PDF «${f.name}»`); }
+    if (!text) throw new Error(`«${f.name}» non contiene testo leggibile (forse è una scansione)`);
   } else {
-    pc.classList.remove('on');
+    text = await f.text();
+    if (!text.trim()) throw new Error(`«${f.name}» è vuoto`);
   }
+  if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT) + '\n[...contenuto troncato perché troppo lungo]';
+  return { name: f.name, type: 'text/plain', content: text };
 }
 
 /* ================================================================
@@ -3066,24 +3321,25 @@ function renderFP() {
 ================================================================ */
 function onInp(el) {
   el.style.height = 'auto';
-  const newHeight = Math.min(el.scrollHeight, 140);
-  el.style.height = newHeight + 'px';
-  el.style.overflowY = el.scrollHeight > 140 ? 'auto' : 'hidden';
+  el.style.height = el.scrollHeight + 'px'; // il limite massimo è nel CSS
   updateSendBtn();
+}
+function onInpKey(e) {
+  // Su touch Invio va a capo, come in ogni app di messaggi; isComposing copre tastiere predittive e IME
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing || isTouch()) return;
+  e.preventDefault();
+  if (busy) showToast('Nyra sta ancora rispondendo');
+  else send();
 }
 
 function updateSendBtn() {
-  const btn  = document.getElementById('send-btn');
-  const icon = document.getElementById('send-icon');
-  if (busy) {
-    btn.classList.add('show', 'stop-mode');
-    icon.textContent = 'stop';
-  } else {
-    const hasContent = !!(document.getElementById('ui').value.trim() || files.length);
-    btn.classList.toggle('show', hasContent);
-    btn.classList.remove('stop-mode');
-    icon.textContent = 'arrow_upward';
-  }
+  const btn = document.getElementById('send-btn');
+  const hasContent = !!(document.getElementById('ui').value.trim() || files.length);
+  btn.disabled = !busy && !(ready && hasContent);
+  btn.classList.toggle('stop-mode', busy);
+  btn.title = busy ? 'Interrompi' : 'Invia';
+  btn.setAttribute('aria-label', btn.title);
+  document.getElementById('send-icon').textContent = busy ? 'stop' : 'arrow_upward';
 }
 
 function handleSendBtn() {
@@ -3091,149 +3347,48 @@ function handleSendBtn() {
   else send();
 }
 
-function doStop() {
+function doStop(silent) {
   stopFlag = true;
   if (abortController) abortController.abort();
-  showToast('Risposta interrotta');
+  if (silent !== true) showToast('Risposta interrotta');
 }
 
 document.getElementById('fi').addEventListener('change', function() {
-  const newFiles = Array.from(this.files);
-  files = [...files, ...newFiles].slice(0, 5);
-  this.value = '';
-  renderFP(); updateSendBtn();
+  addFiles([...this.files]);
+  this.value = ''; // permette di riselezionare lo stesso file
 });
 
 /* ================================================================
    STRUMENTI — ricerca web
 ================================================================ */
-function togToolsMenu(e) {
-  e.stopPropagation();
-  if (busy) { showToast('Attendi il completamento della risposta'); return; }
-  closeModelMenu(); closeProfileMenu();
-  const menu = document.getElementById('toolsMenu');
-  const isOpen = menu.classList.contains('open');
-  if (!isOpen) {
-    const btn = document.getElementById('toolsBtn');
-    const rect = btn.getBoundingClientRect();
-    menu.style.top = 'auto'; menu.style.right = 'auto';
-    menu.style.left = rect.left + 'px';
-    menu.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
-  }
-  menu.classList.toggle('open');
-}
-function closeToolsMenu() { document.getElementById('toolsMenu').classList.remove('open'); }
 
+function setWebSearch(on) {
+  webSearchOn = on;
+  const btn = document.getElementById('searchBtn');
+  btn.classList.toggle('active-search', on);
+  btn.setAttribute('aria-pressed', on);
+}
 function toggleWebSearch() {
-  webSearchOn = !webSearchOn;
-  document.getElementById('tmSearch').classList.toggle('active', webSearchOn);
-  document.getElementById('toolsBtn').classList.toggle('active-search', webSearchOn);
-  const chip  = document.getElementById('searchFlagChip');
-  const label = document.getElementById('searchFlagLabel');
-  const icon  = document.getElementById('searchFlagIcon');
-  if (chip)  chip.classList.toggle('forced', webSearchOn);
-  if (label) label.textContent = webSearchOn ? 'Ricerca web: Forzata' : 'Ricerca web: Auto';
-  if (icon)  icon.textContent  = webSearchOn ? 'public' : 'travel_explore';
-  showToast(webSearchOn ? '🔎 Ricerca sul web forzata' : 'Ricerca automatica: decide Nyra quando serve');
+  setWebSearch(!webSearchOn);
+  showToast(webSearchOn ? 'Ricerca web richiesta per i prossimi messaggi' : 'Ricerca web disattivata');
 }
 
 /* ================================================================
    INVIO MESSAGGIO
 ================================================================ */
-async function send() {
-  if (busy) return;
-
-  const inp = document.getElementById('ui');
-  const txt = inp.value.trim();
-  const fs  = [...files];
-
-  if (!txt && !fs.length) return;
-
-  abortController = new AbortController();
-  busy = true; stopFlag = false;
-  inp.disabled = true;
-  document.getElementById('fi').disabled = true;
-  updateSendBtn();
-
-  const imgPreviews = [];
-  const pf = [];
-  for (const f of fs) {
-    const b64 = await new Promise((res) => {
-      const r = new FileReader();
-      r.onload  = e => res(e.target.result);
-      r.onerror = () => res(null);
-      r.readAsDataURL(f);
-    });
-    if (!b64) continue;
-    pf.push({ name: f.name, type: f.type, content: b64 });
-    if (f.type.startsWith('image/')) imgPreviews.push(b64);
-  }
-
-  document.querySelectorAll('.edit-btn').forEach(b => b.closest('.msg-acts')?.remove());
-  addMsg('user', txt, true, imgPreviews.length ? imgPreviews : null, true);
-
-  const history = (chats[curI]?.msgs || []).map(m => ({ role: m.role, content: m.content || '' }));
-  chats[curI].ts = Date.now();
-  chats[curI].msgs.push({
-    role: 'user',
-    content: txt || '[Allegato]',
-    images: imgPreviews.length ? imgPreviews : undefined
-  });
-
-  inp.value = ''; inp.style.height = 'auto';
-  files = []; document.getElementById('fi').value = '';
-  renderFP(); updateSendBtn();
-
-  const statusHtml = webSearchOn
-    ? '<div class="status-line"><span class="material-icons-round">travel_explore</span>Sto cercando sul web...</div>'
-    : '<div class="thinking"><span></span><span></span><span></span></div>';
-  const thBub = addMsg('nyra', statusHtml, true);
-  ldRow = thBub ? thBub.closest('.msg-row') : null;
-  scrollB(true);
-
-  let searchStatusTimer = null;
-  let thinkingInterval  = null;
-
-  if (webSearchOn) {
-    searchStatusTimer = setTimeout(() => {
-      if (thBub && thBub.isConnected)
-        thBub.innerHTML = '<div class="status-line"><span class="material-icons-round">public</span>Analizzo le fonti trovate...</div>';
-    }, 1600);
-  } else {
-    searchStatusTimer = setTimeout(() => {
-      if (!thBub || !thBub.isConnected) return;
-      let phraseIdx = 0;
-      thinkingInterval = setInterval(() => {
-        if (!thBub.isConnected) { clearInterval(thinkingInterval); return; }
-        thBub.innerHTML = `<div class="status-line"><span class="material-icons-round">auto_awesome</span>${THINKING_PHRASES[phraseIdx % THINKING_PHRASES.length]}</div>`;
-        phraseIdx++;
-      }, 2200);
-    }, 1300);
-  }
-
-  function clearWaitFeedback() {
-    clearTimeout(searchStatusTimer);
-    if (thinkingInterval) clearInterval(thinkingInterval);
-  }
-
-  let bub = null;
-  let streamed = false;
-  let stream = null;
-
-  try {
-    const memCtx = memories.length
-      ? '\n\nCose che ricordi di questo utente (NON ripeterle come nuovi tag MEMORY, sono già salvate):\n' + memories.map(m => `- ${m.text}`).join('\n')
-      : '';
-
-    const systemPrompt = `Sei Nyra, un'assistente AI amichevole, calorosa ed empatica creata da Aura Studio Italia. (Aura) aurastudioitalia.it
+function buildSystemPrompt(chat) {
+  const memCtx = memories.length
+    ? '\n\nCose che ricordi di questo utente (NON ripeterle come nuovi tag MEMORY, sono già salvate):\n' + memories.map(m => `- ${m.text}`).join('\n')
+    : '';
+  return `Sei Nyra, un'assistente AI amichevole, calorosa ed empatica creata da Aura Studio Italia. (Aura) aurastudioitalia.it
 Il nome dell'utente con cui stai parlando è "${window.__userName || 'Utente'}".
 Chiamalo per nome ogni volta che è naturale farlo.
 Rispondi SEMPRE in italiano, in modo friendly, coinvolgente e personale.
 Usa SEMPRE una formattazione Markdown ricca e chiara: titoli (# ##), grassetto (**testo**), liste puntate/numerate, blockquote per citazioni, tabelle quando utile, codice formattato. Struttura sempre la risposta in modo leggibile, con paragrafi brevi.
 Non essere mai fredda o generica — sei un'amica intelligente.
 ${sett.sp ? '\nIstruzioni aggiuntive: ' + sett.sp : ''}${memCtx}
-${chats[curI]?.temp ? '\nQuesta è una CHAT TEMPORANEA: non verrà salvata da nessuna parte. Non generare tag [MEMORY: ...] in questa conversazione.' : ''}
-${webSearchOn ? '\nSTRUMENTO RICERCA WEB FORZATO: l\'utente ha forzato la ricerca sul web per questo messaggio. Usa i risultati forniti dal backend e cita le fonti, restituendo se disponibile un campo "sources" con {title,url} per ogni fonte usata. Se disponibili, includi anche un campo "searchImages" con array di {url,alt} per immagini pertinenti.' : '\nRICERCA WEB AUTOMATICA: l\'utente non ha forzato la ricerca, ma se il backend te lo consente puoi comunque decidere autonomamente di cercare informazioni aggiornate quando è necessario.'}
+${chat.temp ? '\nQuesta è una CHAT TEMPORANEA: non verrà salvata da nessuna parte. Non generare tag [MEMORY: ...] in questa conversazione.' : ''}
+${webSearchOn ? '\nSTRUMENTO RICERCA WEB FORZATO: l\'utente ha forzato la ricerca sul web per questo messaggio. Se hai risultati aggiornati usali e cita le fonti con un link; se non puoi verificare un dato recente, dillo chiaramente.' : '\nRICERCA WEB AUTOMATICA: l\'utente non ha forzato la ricerca, ma se il backend te lo consente puoi comunque decidere autonomamente di cercare informazioni aggiornate quando è necessario.'}
 
 ISTRUZIONE SPECIALE - MEMORIA: Se l'utente ti chiede esplicitamente di ricordare qualcosa, o se emerge un'informazione personale rilevante e duratura (nome di animali, hobby, preferenze, lavoro, famiglia, ecc.), includi alla FINE della risposta un tag [MEMORY: informazione concisa]. Massimo 1-2 tag per risposta. NON creare un tag se un'informazione molto simile è già elencata sopra in "Cose che ricordi". Non menzionare questo meccanismo all'utente. Non salvare dati sensibili come password, dati bancari o numeri di telefono.
 
@@ -3242,157 +3397,167 @@ ISTRUZIONE SPECIALE - FILE: Se l'utente chiede esplicitamente di generare/scaric
 ISTRUZIONE SPECIALE - IMMAGINI: Se includi immagini nella risposta (generate o trovate), usa la normale sintassi markdown ![alt](url). Nyra le raggrupperà automaticamente in una galleria pulita a fine risposta: non è necessario descriverle una per una nel testo, basta il markdown dell'immagine.
 
 COMANDI: /reasoning - mostra il ragionamento interno di Nyra (debug), /chat-compact compatta la chat elencando i punti più importanti`;
+}
 
-    const idToken = await window.__auth.currentUser?.getIdToken();
-    if (!idToken) throw new Error('Sessione scaduta: accedi di nuovo.');
+// retry = { userMsg, previous }: rigenera la risposta a un messaggio già in chat.
+// "chat" è fissata all'inizio: l'utente può aprirne un'altra mentre Nyra risponde.
+async function send(retry) {
+  if (busy) return;
+  if (!ready) { showToast('Un attimo, sto caricando le tue chat'); return; }
 
-    const res = await fetch('https://api-nyra-temp-cloudflare.aurastudio-italia.workers.dev/nyra', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
-      body: JSON.stringify({
-        message: txt || '',
-        history,
-        files: pf.length ? pf : undefined,
-        model: sett.modelId,
-        temperature: sett.temp,
-        systemPrompt,
-        useSearch: webSearchOn || undefined,
-        stream: true
-      }),
-      signal: abortController.signal,
-    });
+  const inp  = document.getElementById('ui');
+  const chat = chats[curI];
+  const isCur = () => chats[curI] === chat;
+  const txt  = retry ? (isAttachLabel(retry.userMsg.content) ? '' : retry.userMsg.content) : inp.value.trim();
+  const src  = retry ? (retry.userMsg._src || []) : [...files];
+  if (!txt && !src.length) return;
 
-    if (!res.ok) {
-      let errData = null;
-      try { errData = await res.json(); } catch (e) { /* corpo non JSON */ }
-      throw new Error(errData?.error || `Errore server: ${res.status}`);
+  busy = true; stopFlag = false;
+  abortController = new AbortController();
+  const signal = abortController.signal;
+  updateSendBtn();
+
+  let userMsg = retry?.userMsg;
+  let received = '';           // testo grezzo arrivato finora
+  let error = null;
+  let extra = {};              // campi opzionali del worker: sources, searchImages
+  let timer = null, phraseTimer = null;
+
+  try {
+    let payload;
+    try { payload = await Promise.all(src.map(prepareFile)); }
+    catch (e) { showToast(e.message, 4500); if (retry?.previous) chat.msgs.push(retry.previous); return; }
+    if (stopFlag) { if (retry?.previous) chat.msgs.push(retry.previous); return; }
+
+    if (!userMsg) {
+      const images = payload.filter(p => p.type.startsWith('image/')).map(p => p.content);
+      userMsg = { role: 'user', content: txt || '[Allegato]', images: images.length ? images : undefined, _src: src };
+      if (editing && editing.chat === chat) {
+        const at = chat.msgs.indexOf(editing.msg);
+        if (at >= 0) chat.msgs.length = at;
+        setEditing(null);
+      }
+      chat.msgs.push(userMsg);
+      if (inp.value.trim() === txt) { inp.value = ''; inp.style.height = 'auto'; }
+      files = files.filter(f => !src.includes(f));
+      renderFP();
     }
+    chat.ts = Date.now();
+    chat.lastError = null;
+    const history = chat.msgs.slice(0, chat.msgs.indexOf(userMsg)).map(m => ({ role: m.role, content: m.content || '' }));
 
-    // Il worker risponde con SSE (stream) oppure con JSON (fallback)
-    const isSSE = (res.headers.get('content-type') || '').includes('text/event-stream');
-    let data;
-    if (isSSE) {
-      ensureFadeStyle();
-      let streamedText = '';
-      let revealPos = 0;               // quanto testo è già visibile (indice nel testo ricevuto)
-      const fadeState = { revealed: 0, t: [] };
-      stream = { done: false, timer: null, finished: null };
-      stream.finished = new Promise((resolve) => {
-        // Ritmo costante: una parola ogni 45 ms, più veloce solo se c'è arretrato
-        stream.timer = setInterval(() => {
-          const limit = stream.done ? streamedText.length : lastWordBoundary(streamedText);
-          if (revealPos >= limit) {
-            if (stream.done) { clearInterval(stream.timer); resolve(); }
-            return;
-          }
-          const backlog = limit - revealPos;
-          const steps = backlog > 400 ? 6 : backlog > 120 ? 3 : 1;
-          for (let k = 0; k < steps && revealPos < limit; k++) {
-            revealPos = nextWordEnd(streamedText, revealPos, limit);
-          }
-          if (!streamed) {
-            streamed = true;
-            clearWaitFeedback();
-            if (ldRow && ldRow.parentElement) { ldRow.remove(); ldRow = null; }
-            bub = addMsg('nyra', '', false);
-            bub.classList.remove('bubble-pop');
-          }
-          const visible = hideIncompleteTags(cleanFileTags(cleanMemoryTags(streamedText.slice(0, revealPos))));
-          renderFadeWords(bub, visible, fadeState);
-          scrollB();
-        }, 45);
+    const { row, bub } = makeNyraRow();
+    live = { chat, row };
+    const status = (icon, text) => { bub.innerHTML = `<div class="status-line"><span class="material-icons-round">${icon}</span>${text}</div>`; };
+    bub.innerHTML = '<div class="thinking"><span></span><span></span><span></span></div>';
+    let n = 0;
+    phraseTimer = setInterval(() => status('auto_awesome', THINKING_PHRASES[n++ % THINKING_PHRASES.length]), 3000);
+    if (isCur()) renderChat();
+    renderList();
+    updateSendBtn();
+
+    try {
+      const idToken = await window.__auth.currentUser?.getIdToken();
+      if (!idToken) throw new Error('Sessione scaduta: ricarica la pagina per accedere di nuovo.');
+
+      const res = await fetch('https://api-nyra-temp-cloudflare.aurastudio-italia.workers.dev/nyra', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+        body: JSON.stringify({
+          message: txt,
+          history,
+          files: payload.length ? payload : undefined,
+          model: sett.modelId,
+          temperature: sett.temp,
+          systemPrompt: buildSystemPrompt(chat),
+          webSearch: webSearchOn || undefined,
+          stream: true
+        }),
+        signal,
       });
-      data = await readNyraStream(res, (piece) => { streamedText += piece; });
-      stream.done = true;
-      await stream.finished;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error || `Errore del server (${res.status})`);
+      }
+
+      // Il worker risponde con SSE (stream) oppure con JSON (fallback)
+      if ((res.headers.get('content-type') || '').includes('text/event-stream')) {
+        let pos = 0, last = performance.now(), nextAt = 0, netDone = false;
+        const fade = { revealed: 0, t: [] };
+        const revealed = new Promise((resolve) => {
+          timer = setInterval(() => {
+            const limit = netDone ? received.length : lastWordBoundary(received);
+            if (stopFlag || (netDone && pos >= limit)) { clearInterval(timer); resolve(); return; }
+            const now = performance.now();
+            if (pos >= limit || now < nextAt) return;
+            if (!sett.tw || document.hidden) pos = limit;
+            else {
+              // una parola ogni 45 ms, di più se c'è arretrato o se il telefono è lento
+              const backlog = limit - pos;
+              const speed = backlog > 400 ? 6 : backlog > 120 ? 3 : 1;
+              let steps = speed * Math.max(1, Math.min(10, Math.round((now - last) / 45)));
+              while (steps-- > 0 && pos < limit) pos = nextWordEnd(received, pos, limit);
+            }
+            last = now;
+            clearInterval(phraseTimer);
+            const visible = hideIncompleteTags(cleanFileTags(cleanMemoryTags(received.slice(0, pos))));
+            if (sett.tw) renderFadeWords(bub, visible, fade);
+            else bub.innerHTML = md(visible);
+            if (isCur()) scrollB();
+            // le risposte lunghe costano di più: si lascia respirare il thread principale
+            nextAt = performance.now() + (performance.now() - now) * 2;
+          }, 45);
+        });
+        const data = await readNyraStream(res, (piece) => { received += piece; });
+        received = data.reply || received;
+        extra = data;
+        netDone = true;
+        await revealed;
+      } else {
+        const data = await res.json().catch(() => { throw new Error('Risposta non valida dal server'); });
+        received = data.reply || '';
+        extra = data;
+      }
+      if (!received.trim() && !stopFlag) throw new Error('Nyra ha restituito una risposta vuota.');
+    } catch (e) {
+      if (!stopFlag) { error = e; console.error('send() error:', e); }
+    }
+    clearInterval(timer); clearInterval(phraseTimer);
+
+    // Con stop o errore a metà si tiene il testo già arrivato, senza tag rimasti aperti
+    const partial = stopFlag || error;
+    const memFound = chat.temp ? [] : extractMemorySuggestions(received);
+    const reply = cleanMemoryTags(partial ? hideIncompleteTags(received) : received);
+    live = null;
+    if (reply) {
+      chat.msgs.push({ role: 'assistant', content: reply });
+      if (error) showToast('Risposta incompleta: ' + error.message, 4500);
+      if (isCur()) {
+        fillNyraBubble(row, bub, reply);
+        renderSearchImages(bub, extra.searchImages);
+        renderSources(bub, extra.sources);
+        const users = document.querySelectorAll('#chatInner .msg-row.user');
+        addUserActs(users[users.length - 1]);
+        scrollB();
+        if (mediaDrawerOpen) renderMediaDrawer();
+      }
     } else {
-      try { data = await res.json(); } catch (e) { throw new Error('Risposta non valida dal server'); }
+      if (retry?.previous) {
+        chat.msgs.push(retry.previous);
+        if (error) showToast(error.message, 4500);
+      } else chat.lastError = error ? error.message : 'Risposta interrotta.';
+      if (isCur()) renderChat();
     }
-
-    clearWaitFeedback();
-    if (ldRow && ldRow.parentElement) { ldRow.remove(); ldRow = null; }
-
-    let finalReply = data.reply || '';
-    const memSuggestions = chats[curI]?.temp ? [] : extractMemorySuggestions(finalReply);
-    const cleanedOfMemory = cleanMemoryTags(finalReply);
-
-    if (!bub) {
-      bub = addMsg('nyra', '', false);
-      bub.classList.remove('bubble-pop');
-    }
-
-    const fileBlocks = extractFileBlocks(cleanedOfMemory);
-    const displayText = cleanFileTags(cleanedOfMemory);
-
-    // Con lo streaming il testo è già comparso: niente effetto "fade-in" parola per parola
-    if (sett.tw && !streamed) await fadeInWords(bub, displayText);
-    else updateBubbleStream(bub, displayText);
-
-    // estrae e raggruppa TUTTE le immagini markdown della risposta in galleria
-    const gallery = extractAndRenderInlineGallery(bub);
-    if (gallery.length) renderNyraGallery(bub, gallery);
-
-    if (fileBlocks.length) renderFileCards(bub, fileBlocks);
-
-    // Immagini dalla ricerca web (separate, mostrate con la stessa logica raggruppata)
-    if (Array.isArray(data.searchImages) && data.searchImages.length) {
-      renderSearchImages(bub, data.searchImages);
-    }
-
-    if (Array.isArray(data.sources) && data.sources.length) {
-      const srcWrap = document.createElement('div');
-      srcWrap.className = 'sources-wrap';
-      data.sources.slice(0, 6).forEach((s, i) => {
-        const a = document.createElement('a');
-        a.className = 'source-chip';
-        a.href = s.url || '#'; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.innerHTML = `<span class="sc-n">${i + 1}</span><span class="sc-t">${escapeHtml(s.title || s.url || 'Fonte')}</span>`;
-        srcWrap.appendChild(a);
-      });
-      bub.appendChild(srcWrap);
-    }
-
-    if (Array.isArray(data.updatedHistory)) {
-      chats[curI].msgs = data.updatedHistory.map(m => ({ role: m.role, content: m.content || '' }));
-    } else {
-      chats[curI].msgs.push({ role: 'assistant', content: cleanedOfMemory });
-    }
-    await saveC();
+    renderList();
+    await saveC(chat);
 
     let savedCount = 0;
-    for (const mem of memSuggestions) {
-      const ok = await saveMemory(mem);
-      if (ok) savedCount++;
-    }
-    if (savedCount) showToast(`🧠 Nyra ha memorizzato ${savedCount} info`);
-
-    const row = bub.closest('.msg-row');
-    if (row && !row.querySelector('.msg-acts')) addNyraActs(row, bub);
-
-    const firstMsg = chats[curI]?.msgs?.find(m => m.role === 'user')?.content || '';
-    document.getElementById('hdrName').textContent = generateChatTitle(firstMsg);
-    renderList();
-
-    // aggiorna il drawer file/media se aperto
-    if (mediaDrawerOpen) renderMediaDrawer();
-
-  } catch (err) {
-    clearWaitFeedback();
-    if (stream) clearInterval(stream.timer);
-    if (ldRow && ldRow.parentElement) { ldRow.remove(); ldRow = null; }
-    // Risposta parziale da stream non completata: la rimuoviamo, la cronologia non è stata aggiornata
-    if (streamed && bub) { bub.closest('.msg-row')?.remove(); bub = null; }
-    if (err.name === 'AbortError' || stopFlag) {
-      // Risposta interrotta volontariamente — silenzioso
-    } else {
-      addMsg('nyra', `<span style="color:var(--red)">⚠️ ${escapeHtml(err.message || 'Impossibile contattare il server.')}</span>`);
-      console.error('send() error:', err);
-    }
+    for (const mem of memFound) if (await saveMemory(mem)) savedCount++;
+    if (savedCount) showToast(savedCount > 1 ? `Nyra ha memorizzato ${savedCount} informazioni` : 'Nyra ha memorizzato un\'informazione');
   } finally {
-    busy = false; abortController = null;
-    inp.disabled = false;
-    document.getElementById('fi').disabled = false;
-    updateSendBtn(); inp.focus();
+    clearInterval(timer); clearInterval(phraseTimer);
+    live = null; busy = false; abortController = null;
+    updateSendBtn(); focusInput();
   }
 }
 
@@ -3411,49 +3576,25 @@ const SETT_TAB_META = {
 };
 
 function switchSettTab(tab) {
-  document.querySelectorAll('.ss-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.ss-tab').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    // su mobile le schede scorrono in orizzontale: quella attiva resta in vista
+    if (on) b.parentElement.scrollTo({ left: b.offsetLeft - (b.parentElement.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  });
   document.querySelectorAll('.ss-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
+  document.querySelector('.ss-body').scrollTop = 0;
   const meta = SETT_TAB_META[tab];
-  if (meta) {
-    document.getElementById('ssPanelTitle').textContent = meta.title;
-    document.getElementById('ssPanelSub').textContent   = meta.sub;
-  }
-  // Aggiorna il label del selector mobile
-  const label = document.getElementById('ssMobileSelectLabel');
-  if (label) label.textContent = meta?.title || tab;
+  document.getElementById('ssPanelTitle').textContent = meta.title;
+  document.getElementById('ssPanelSub').textContent   = meta.sub;
 }
 
-function togSsMobileMenu(e) {
-  if (e) e.stopPropagation();
-  const selector = document.getElementById('ssMobileSelector');
-  if (!selector) return;
-  
-  selector.classList.toggle('open');
-  
-  if (selector.classList.contains('open')) {
-    const btn = selector.querySelector('.ss-mobile-select-btn');
-    const menu = selector.querySelector('.ss-mobile-select-menu');
-    if (btn && menu) {
-      const rect = btn.getBoundingClientRect();
-      menu.style.top = (rect.bottom + 4) + 'px';
-      menu.style.left = rect.left + 'px';
-      menu.style.width = rect.width + 'px';
-    }
-  }
-}
 
-function closeSsMobileMenu() {
-  const selector = document.getElementById('ssMobileSelector');
-  if (selector) selector.classList.remove('open');
-}
-document.addEventListener('click', (e) => {
-  const selector = document.getElementById('ssMobileSelector');
-  if (selector && !selector.contains(e.target)) closeSsMobileMenu();
-});
 
 function selectModel(id, name) {
+  if (!ready) return;
   sett.modelId = id; sett.modelName = name;
-  updateModelCards(); saveSett();
+  updateModelCards(); persistSett({ modelId: id, modelName: name });
   document.getElementById('chipModelName').textContent = name;
 }
 
@@ -3470,6 +3611,7 @@ function updateModelCards() {
 }
 
 function openSett() {
+  if (!ready) { showToast('Un attimo, sto caricando le tue preferenze'); return; }
   document.getElementById('s-tw').checked  = sett.tw;
   document.getElementById('s-tempdefault').checked = !!sett.tempDefault;
   document.getElementById('s-tmp').value   = sett.temp;
@@ -3488,7 +3630,28 @@ function openSett() {
 }
 function closeSett() { document.getElementById('sv').classList.remove('on'); }
 
+// Subito in locale; su Firestore, quando l'utente smette di modificare, vanno solo le voci
+// cambiate: così un caricamento fallito non può sovrascrivere le altre con i valori predefiniti
+let _settTimer = null, _settPatch = {};
+function flushSett() {
+  clearTimeout(_settTimer);
+  if (!Object.keys(_settPatch).length) return;
+  const patch = _settPatch; _settPatch = {};
+  saveSettingsFS(patch);
+}
+function persistSett(patch) {
+  localStorage.setItem('ns', JSON.stringify(sett));
+  Object.assign(_settPatch, patch);
+  clearTimeout(_settTimer);
+  _settTimer = setTimeout(flushSett, 700);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSett(); });
+
+// Legge il modulo delle impostazioni: va chiamata solo dai suoi controlli, mai da altrove,
+// perché i campi sono compilati soltanto dopo openSett()
 function saveSett() {
+  if (!ready) return;
+  const before = { ...sett };
   sett.tw          = document.getElementById('s-tw').checked;
   sett.tempDefault = document.getElementById('s-tempdefault').checked;
   sett.temp        = parseFloat(document.getElementById('s-tmp').value);
@@ -3496,25 +3659,21 @@ function saveSett() {
   sett.searchDefault = document.getElementById('s-searchdefault').checked;
   sett.suggest     = document.getElementById('s-suggest').checked;
   sett.adxAutoSave = document.getElementById('s-adxauto').checked;
-  document.getElementById('chipModelName').textContent = sett.modelName;
-  localStorage.setItem('ns', JSON.stringify(sett));
-  saveSettingsFS(); renderChat();
+  persistSett(Object.fromEntries(Object.entries(sett).filter(([k, v]) => v !== before[k])));
+  if (before.suggest !== sett.suggest) renderWelcome();
 }
 
-function togModelMenu(event) {
-  event.stopPropagation();
-  if (busy) { showToast('Attendi il completamento della risposta'); return; }
+function togModelMenu() {
   const m = document.getElementById('modelMenu');
-  const isOpen = m.classList.contains('open');
-  if (!isOpen) {
-    closeProfileMenu(); closeToolsMenu(); updateModelCards();
-    const chip = document.querySelector('.speed-chip');
-    const rect = chip.getBoundingClientRect();
-    m.style.top = 'auto'; m.style.left = 'auto';
-    m.style.right  = (window.innerWidth - rect.right) + 'px';
-    m.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
-  }
-  m.classList.toggle('open');
+  if (m.classList.contains('open')) { closeModelMenu(); return; }
+  if (!ready) { showToast('Un attimo, sto caricando le tue preferenze'); return; }
+  if (busy) { showToast('Attendi il completamento della risposta'); return; }
+  closeProfileMenu(); updateModelCards();
+  const rect = document.querySelector('.speed-chip').getBoundingClientRect();
+  m.classList.add('open');
+  // mai fuori dallo schermo, anche sui telefoni più stretti
+  m.style.left = Math.max(12, Math.min(rect.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 12)) + 'px';
+  m.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
 }
 function closeModelMenu() { document.getElementById('modelMenu').classList.remove('open'); }
 
@@ -3524,6 +3683,16 @@ function migrateModel() {
     sett.modelId = 'openai/gpt-6-luna';
     sett.modelName = 'GPT-6 Luna';
   }
+}
+
+// Su un dispositivo condiviso le preferenze locali di un altro account non vanno ereditate
+function claimLocalSettings() {
+  const owner = localStorage.getItem('ns_uid');
+  if (owner && owner !== window.__uid) {
+    sett = { ...DEFAULT_SETT };
+    localStorage.removeItem('ns');
+  }
+  localStorage.setItem('ns_uid', window.__uid);
 }
 
 function loadSett() {
@@ -3539,19 +3708,27 @@ function loadSett() {
   sidebarOpenDesktop = openPref === null ? true : openPref === '1';
 }
 
+function newChatsState(list) { chats = list; newCObj(); }
 async function clearAll() {
   if (!confirm('Eliminare tutta la cronologia? Questa operazione è irreversibile.')) return;
+  if (live) doStop(true);
+  // svuotata subito: una risposta che finisce adesso non deve risalvare la sua chat
+  const old = chats;
+  newChatsState([]);
   try {
     const { collection, getDocs, doc, deleteDoc } = window.__fs;
     const uid = window.__uid;
-    if (uid) {
-      const snap = await getDocs(collection(window.__db, `nyra/${uid}/chats`));
-      await Promise.all(snap.docs.map(d => deleteDoc(doc(window.__db, `nyra/${uid}/chats/${d.id}`))));
-    }
-  } catch (e) { console.warn('clearAll:', e); }
-  chats = [];
-  try { localStorage.removeItem('nc'); localStorage.removeItem('ni'); } catch (e) {}
-  newCObj(); renderList(); renderChat(); closeSett();
+    const snap = await getDocs(collection(window.__db, `nyra/${uid}/chats`));
+    await Promise.all(snap.docs.map(d => deleteDoc(doc(window.__db, `nyra/${uid}/chats/${d.id}`))));
+  } catch (e) {
+    console.warn('clearAll:', e);
+    newChatsState(old);
+    renderList(); renderChat();
+    showToast('Eliminazione non riuscita: riprova', 4000);
+    return;
+  }
+  try { ['nc', 'ni', 'nc_' + window.__uid].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  renderList(); renderChat(); closeSett();
   showToast('Cronologia eliminata');
 }
 
@@ -3562,13 +3739,13 @@ function togProfileMenu() {
   const m = document.getElementById('profileMenu');
   const isOpen = m.classList.contains('open');
   if (!isOpen) {
-    closeModelMenu(); closeToolsMenu();
+    closeModelMenu();
     const nome = window.__userName || 'Utente';
     document.getElementById('pmName').textContent = nome;
     const row  = document.querySelector('.sb-profile-row');
     const rect = row.getBoundingClientRect();
     m.style.top = 'auto'; m.style.right = 'auto';
-    m.style.left   = rect.left + 'px';
+    m.style.left   = Math.max(12, rect.left) + 'px';
     m.style.bottom = (window.innerHeight - rect.top + 10) + 'px';
   }
   m.classList.toggle('open');
@@ -3580,6 +3757,7 @@ function applyProfile() {
   const ltr  = document.getElementById('hdrAvLtr');
   const nome = window.__userName || 'Utente';
   document.getElementById('pmName').textContent = nome;
+  if (ltr) ltr.textContent = nome.charAt(0).toUpperCase();
   if (window.__userAvatar) {
     av.classList.remove('loaded');
     av.onload  = () => { av.classList.add('loaded'); if (ltr) ltr.style.display = 'none'; };
@@ -3617,10 +3795,6 @@ document.addEventListener('click', e => {
   const profMenu = document.getElementById('profileMenu');
   if (profRow && profMenu && !profRow.contains(e.target) && !profMenu.contains(e.target)) closeProfileMenu();
 
-  const toolsBtn  = document.getElementById('toolsBtn');
-  const toolsMenu = document.getElementById('toolsMenu');
-  if (toolsMenu && !toolsMenu.contains(e.target) && toolsBtn && !toolsBtn.contains(e.target)) closeToolsMenu();
-
   const speedChip = document.querySelector('.speed-chip');
   const modelMenu = document.getElementById('modelMenu');
   if (modelMenu && !modelMenu.contains(e.target) && speedChip && !speedChip.contains(e.target)) closeModelMenu();
@@ -3636,43 +3810,29 @@ document.addEventListener('click', e => {
 loadTheme();
 loadSett();
 setupScrollListener();
+setupViewport();
+setupLayers();
 initPasteSupport();
-updateSbToggleIcon();
+document.getElementById('sidebar').classList.toggle('open', isDesktop() && sidebarOpenDesktop);
+updateMainColMargin();
+updateModelCards();
+document.getElementById('chipModelName').textContent = sett.modelName;
+renderList();
+renderChat();
+updateSendBtn();
 
-window.addEventListener('nyra-ready', async () => {
+async function startNyra() {
+  claimLocalSettings();
   applyProfile();
-  await loadSettingsFS();
+  await Promise.all([loadSettingsFS(), loadMemory()]);
   migrateModel();
-
-  document.getElementById('chipModelName').textContent = sett.modelName || 'GPT-6 Luna';
-  webSearchOn = !!sett.searchDefault;
-  document.getElementById('tmSearch').classList.toggle('active', webSearchOn);
-  document.getElementById('toolsBtn').classList.toggle('active-search', webSearchOn);
-  const chip  = document.getElementById('searchFlagChip');
-  const label = document.getElementById('searchFlagLabel');
-  const icon  = document.getElementById('searchFlagIcon');
-  if (chip)  chip.classList.toggle('forced', webSearchOn);
-  if (label) label.textContent = webSearchOn ? 'Ricerca web: Forzata' : 'Ricerca web: Auto';
-  if (icon)  icon.textContent  = webSearchOn ? 'public' : 'travel_explore';
   updateModelCards();
-
-  // Stato iniziale sidebar (sospesa, apre di default su desktop)
-  const s = document.getElementById('sidebar');
-  if (isDesktop()) { s.classList.toggle('open', sidebarOpenDesktop); }
-  else { s.classList.remove('open'); }
-  updateMainColMargin();
-  updateSbToggleIcon();
-
-  await loadMemory();
+  setWebSearch(!!sett.searchDefault);
   await loadC();
-
   checkV4Modal();
   initDonationStrip();
-
-  if (!localStorage.getItem('nwn')) {
-    setTimeout(() => document.getElementById('mWN').classList.add('on'), 800);
-  }
-});
+}
+window.addEventListener('nyra-ready', startNyra, { once: true });
 </script>
 </body>
 </html>
