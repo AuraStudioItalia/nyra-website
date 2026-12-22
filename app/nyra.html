@@ -647,6 +647,14 @@ header{
 #modelMenu.open{display:block;animation:mmIn .27s var(--ease-spring) both}
 @keyframes mmIn{from{opacity:0;transform:scale(.94) translateY(6px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .mm-items{padding:6px}
+/* Logo del fornitore del modello (OpenAI: nero sul tema chiaro, bianco sullo scuro) */
+.ai-logo{display:inline-block;width:20px;height:20px;flex-shrink:0;background:center/contain no-repeat}
+.ai-logo.openai{background-image:url(/images/ais/dark/openai.png)}
+html[data-theme="light"] .ai-logo.openai{background-image:url(/images/ais/light/openai.png)}
+.ai-logo.google{background-image:url(/images/ais/google.svg)}
+.speed-chip .ai-logo{width:16px;height:16px;margin-right:2px}
+.mm-item .ai-logo{margin-right:12px}
+.ss-m-name .ai-logo{width:18px;height:18px;margin-right:8px;vertical-align:-4px}
 .mm-item{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;min-height:var(--touch-min);border-radius:var(--radius-m);color:var(--on-surface-variant);cursor:pointer;font-family:var(--f);background:none;border:none;width:100%;text-align:left;transition:all .18s var(--ease-standard)}
 .mm-info{display:flex;flex-direction:column;gap:2px;flex:1}
 .mm-name{font-size:.9rem;font-weight:500;color:var(--on-surface)}
@@ -1048,7 +1056,7 @@ header{
             </div>
             <div class="input-right-btns">
               <div class="speed-chip" onclick="togModelMenu(event)">
-                <span class="material-icons-round">model_training</span>
+                <span class="ai-logo openai" id="chipModelLogo" aria-hidden="true"></span>
                 <span id="chipModelName">Modello</span>
               </div>
               <button id="send-btn" onclick="handleSendBtn()">
@@ -1098,16 +1106,18 @@ header{
 
 <div id="modelMenu">
   <div class="mm-items">
-    <button class="mm-item" data-model="openai/gpt-5-nano"
-      onclick="event.stopPropagation();selectModel('openai/gpt-5-nano','GPT-5 Nano');closeModelMenu()">
+    <button class="mm-item" data-model="openai/gpt-6-luna"
+      onclick="event.stopPropagation();selectModel('openai/gpt-6-luna','GPT-6 Luna');closeModelMenu()">
+      <span class="ai-logo openai" aria-hidden="true"></span>
       <div class="mm-info">
-        <span class="mm-name">GPT-5 Nano</span>
+        <span class="mm-name">GPT-6 Luna</span>
         <span class="mm-desc">Versatile e velocissimo per risposte quotidiane.</span>
       </div>
       <span class="material-icons-round mm-check">check_circle</span>
     </button>
     <button class="mm-item" data-model="google/gemma-4-31b-it"
       onclick="event.stopPropagation();selectModel('google/gemma-4-31b-it','Gemma 4 (31B)');closeModelMenu()">
+      <span class="ai-logo google" aria-hidden="true"></span>
       <div class="mm-info">
         <span class="mm-name">Gemma 4 (31B)</span>
         <span class="mm-desc">Potente nel ragionamento e nella scrittura creativa.</span>
@@ -1196,12 +1206,12 @@ header{
 
         <div class="ss-panel" data-panel="modelli">
           <div class="ss-model-list">
-            <div class="ss-model-card" id="m-gpt" onclick="selectModel('openai/gpt-5-nano','GPT-5 Nano')">
-              <div class="ss-m-top"><span class="ss-m-name">GPT-5 Nano <i class="material-icons-round">check_circle</i></span></div>
+            <div class="ss-model-card" id="m-gpt" onclick="selectModel('openai/gpt-6-luna','GPT-6 Luna')">
+              <div class="ss-m-top"><span class="ss-m-name"><span class="ai-logo openai" aria-hidden="true"></span>GPT-6 Luna <i class="material-icons-round">check_circle</i></span></div>
               <div class="ss-m-desc">Versatile e velocissimo. Ideale per conversazioni quotidiane, traduzioni e risposte rapide.</div>
             </div>
             <div class="ss-model-card" id="m-gemma" onclick="selectModel('google/gemma-4-31b-it','Gemma 4 (31B)')">
-              <div class="ss-m-top"><span class="ss-m-name">Gemma 4 (31B) <i class="material-icons-round">check_circle</i></span></div>
+              <div class="ss-m-top"><span class="ss-m-name"><span class="ai-logo google" aria-hidden="true"></span>Gemma 4 (31B) <i class="material-icons-round">check_circle</i></span></div>
               <div class="ss-m-desc">Potente nel ragionamento logico e nella scrittura creativa. Consigliato per coding e analisi complesse.</div>
             </div>
           </div>
@@ -1485,8 +1495,8 @@ let chats = [],
       tempDefault: false,
       temp: 0.7,
       sp: '',
-      modelId: 'openai/gpt-5-nano',
-      modelName: 'GPT-5 Nano',
+      modelId: 'openai/gpt-6-luna',
+      modelName: 'GPT-6 Luna',
       searchDefault: false,
       suggest: true,
       adxAutoSave: false /* autorizzazione salvataggio automatico Aura Docs */
@@ -3448,6 +3458,7 @@ function selectModel(id, name) {
 }
 
 function updateModelCards() {
+  document.getElementById('chipModelLogo').className = 'ai-logo ' + sett.modelId.split('/')[0];
   document.querySelectorAll('.ss-model-card').forEach(c => c.classList.remove('active'));
   const mg = document.getElementById('m-gemma');
   const mp = document.getElementById('m-gpt');
@@ -3507,9 +3518,18 @@ function togModelMenu(event) {
 }
 function closeModelMenu() { document.getElementById('modelMenu').classList.remove('open'); }
 
+// Chi aveva salvato GPT-5 Nano (ritirato) passa a GPT-6 Luna
+function migrateModel() {
+  if (sett.modelId === 'openai/gpt-5-nano') {
+    sett.modelId = 'openai/gpt-6-luna';
+    sett.modelName = 'GPT-6 Luna';
+  }
+}
+
 function loadSett() {
   const s = localStorage.getItem('ns');
   if (s) { try { sett = { ...sett, ...JSON.parse(s) }; } catch (e) {} }
+  migrateModel();
   const collapsedPref = localStorage.getItem('nsc');
   if (collapsedPref === '1') {
     sidebarCollapsed = true;
@@ -3622,8 +3642,9 @@ updateSbToggleIcon();
 window.addEventListener('nyra-ready', async () => {
   applyProfile();
   await loadSettingsFS();
+  migrateModel();
 
-  document.getElementById('chipModelName').textContent = sett.modelName || 'GPT-5 Nano';
+  document.getElementById('chipModelName').textContent = sett.modelName || 'GPT-6 Luna';
   webSearchOn = !!sett.searchDefault;
   document.getElementById('tmSearch').classList.toggle('active', webSearchOn);
   document.getElementById('toolsBtn').classList.toggle('active-search', webSearchOn);
